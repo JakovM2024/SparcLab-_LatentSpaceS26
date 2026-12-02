@@ -41,14 +41,14 @@ def parse_args():
     p.add_argument("--nominal-next-action", choices=["stored", "actor"], default="stored",
                    help="a' for nominal transitions: the policy's own next action (paper) or pi_safe")
     p.add_argument("--n-envs", type=int, default=256, help="parallel imagined rollouts")
-    p.add_argument("--horizon", type=int, default=50, help="imagined steps before a rollout restarts")
-    p.add_argument("--horizon-sec", type=float, default=None,
-                   help="imagination horizon in seconds; overrides --horizon using the dataset's dt (ROADMAP rule 2)")
+    p.add_argument("--horizon-sec", type=float, default=1.0,
+                   help="imagination horizon in seconds, converted to steps with the dataset's dt (ROADMAP rule 2)")
+    p.add_argument("--horizon", type=int, default=None, help="imagined steps per rollout; overrides --horizon-sec")
     p.add_argument("--warmup-steps", type=int, default=20, help="env steps with uniform random actions")
     p.add_argument("--buffer-size", type=int, default=200_000)
-    p.add_argument("--gamma", type=float, default=0.99, help="final discount")
-    p.add_argument("--lookahead-sec", type=float, default=None,
-                   help="discount lookahead tau in seconds; overrides --gamma with 1 - dt / tau (ROADMAP rule 2)")
+    p.add_argument("--lookahead-sec", type=float, default=2.0,
+                   help="discount lookahead tau in seconds: final gamma = 1 - dt / tau (ROADMAP rule 2)")
+    p.add_argument("--gamma", type=float, default=None, help="final discount; overrides --lookahead-sec")
     p.add_argument("--gamma-start", type=float, default=0.9, help="annealed to --gamma over the first half")
     p.add_argument("--lr-actor", type=float, default=1e-4)
     p.add_argument("--lr-critic", type=float, default=3e-4)
@@ -71,9 +71,10 @@ def parse_args():
     # Step-based hyperparameters from seconds, using the dt the dataset was collected at.
     cfg = dataset_config(args.data_dir)
     args.dt = cfg["dt"] if cfg else DT
-    if args.horizon_sec is not None:
+    # Defaults (1 s, 2 s) give horizon 50 / gamma 0.99 at dt 0.02, i.e. the settings of the 50 Hz runs.
+    if args.horizon is None:
         args.horizon = steps_for(args.horizon_sec, args.dt)
-    if args.lookahead_sec is not None:
+    if args.gamma is None:
         args.gamma = 1.0 - args.dt / args.lookahead_sec
     assert args.gamma_start <= args.gamma < 1.0, (args.gamma_start, args.gamma)
     return args

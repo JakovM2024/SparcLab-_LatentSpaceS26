@@ -14,10 +14,12 @@ MAX_RENDER_ANGLE = 0.62  # past this the tip ball starts leaving the 84px frame
 
 # Timing. dt is the CONTROL period: one camera frame, one action. On hardware it must equal the
 # camera frame period, and the whole loop (frame -> encoder -> filter -> command) must fit inside it.
-#   sim default: dt 0.02 (50 Hz), 1 substep  -> reproduces every dataset/model made before 2026-11-26
-#   OAK-1 rig:   dt 1/30 (30 FPS), 10 substeps (physics at 300 Hz), action_delay 1 once latency is measured
-DT = 0.02                # control period (s)
-PHYSICS_SUBSTEPS = 1     # physics integration steps per control step; torque is held constant across them
+#   default (since 2026-12-02): the OAK-1 rig, dt 1/30 (30 FPS), 10 substeps (physics at 300 Hz).
+#     Set action_delay once the rig's latency is measured.
+#   legacy 50 Hz: --dt 0.02 --substeps 1. Every dataset/model made before 2026-12-02 used this; datasets
+#     without timing metadata are read as 50 Hz (dataset_config), so they still load correctly.
+DT = 1 / 30              # control period (s)
+PHYSICS_SUBSTEPS = 10    # physics integration steps per control step; torque is held constant across them
 ACTION_DELAY = 0         # control steps between choosing an action and the motor applying it
 
 

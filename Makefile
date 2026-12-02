@@ -2,10 +2,10 @@ collect:
 	mkdir -p data/trajectories
 	python3 data_collectionINVP.py
 
-# same datasets at the OAK-1 rig's timing (30 FPS, physics at 300 Hz). Writes to its own folder; the
-# training scripts read data/trajectories, so move it there (after backing up the 50 Hz set) to train on it.
-collect_oak30:
-	python3 data_collectionINVP.py --dt 0.0333333 --substeps 10 --out-dir data/trajectories_oak30
+# `make collect` uses the default timing = the OAK-1 rig (30 FPS, physics at 300 Hz).
+# Legacy 50 Hz datasets (everything before 2026-12-02), in their own folder:
+collect_50hz:
+	python3 data_collectionINVP.py --dt 0.02 --substeps 1 --out-dir data/trajectories_50hz
 
 # small held-out noisy-PD set in data/demo (separate seed, does not touch training data)
 collect_demo:

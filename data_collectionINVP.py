@@ -5,7 +5,7 @@ from enviornment import Environment, FAIL_ANGLE, MAX_RENDER_ANGLE, add_env_args,
 
 SEED = 0
 N_EPISODES = 100
-EPISODE_SEC = 4.0      # episode length in seconds (200 steps at dt 0.02, 120 at dt 1/30)
+EPISODE_SEC = 4.0      # episode length in seconds (120 steps at the default dt 1/30, 200 at dt 0.02)
 THETA_STOP = 0.6       # keep rolling past failure until here; must stay below MAX_RENDER_ANGLE
 THETA0_RANGE = 0.4     # initial angle sampled uniformly over the whole safe set
 OMEGA0_RANGE = 3.0     # free fall from 0 to 0.4 rad reaches about 1.2 rad/s

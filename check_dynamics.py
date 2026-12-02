@@ -25,7 +25,7 @@ import os
 import numpy as np
 import torch
 
-from enviornment import Environment, dataset_config, FAIL_ANGLE, MAX_RENDER_ANGLE, IMG_SIZE
+from enviornment import Environment, dataset_config, FAIL_ANGLE, MAX_RENDER_ANGLE, IMG_SIZE, DT, PHYSICS_SUBSTEPS
 from latent_encoder import Encoder, Decoder, Dynamics
 from data_collectionINVP import available_policies
 
@@ -178,7 +178,7 @@ def plot(results, path):
 def main():
     args = parse_args()
     rng = np.random.default_rng(args.seed)
-    cfg = dataset_config(args.data_dir) or {"dt": 0.02, "substeps": 1, "action_delay": 0}
+    cfg = dataset_config(args.data_dir) or {"dt": DT, "substeps": PHYSICS_SUBSTEPS, "action_delay": 0}
     env = Environment(dt=cfg["dt"], substeps=cfg["substeps"], action_delay=0)
     encoder = load(Encoder(LATENT_SIZE), os.path.join(args.models_dir, "encoder.pt"))
     decoder = load(Decoder(LATENT_SIZE), os.path.join(args.models_dir, "decoder.pt"))
