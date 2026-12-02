@@ -18,6 +18,10 @@ Written 2026-11-23. Update the **Status** lines as phases finish.
    - imagination horizon `T = round(T_sec / dt)` with `T_sec ≈ 0.5–1 s` (pendulum at dt 0.02 → 25–50 steps)
    - discount `γ = 1 − dt / τ` with lookahead `τ ≈ 2–4 s` (dt 0.02, τ 2 s → γ 0.99)
    (Learned the hard way: horizon 8 at dt 0.02 → sign agreement 86.6% → 67.9%, run `value_h8`.)
+   In code: `train_value.py --horizon-sec 1.0 --lookahead-sec 2.0` converts using the dataset's dt.
+   **dt is part of the dataset.** `data_collectionINVP.py --dt/--substeps/--action-delay` saves the timing in
+   each `.npz`; `ground_truth.py`, `safety_filter.py`, `visualize_value.py` and `train_value.py` read it back
+   (`enviornment.make_env`), and warn if you override it. Changing dt = re-collect and retrain everything.
 3. **The learned filter is never the only safety layer on hardware.** Torque/velocity/joint limits,
    an e-stop, and a watchdog run below it, independent of any network.
 4. **Keep the CNN pipeline working** as the baseline; DINO code goes in new files, selected by a flag.
@@ -45,8 +49,12 @@ when we checked. Check again before writing Phase 1B from scratch.
 Status: **in progress** (value run `omega3` with OMEGA0_RANGE = 3 pending)
 
 - [ ] Value function with acceptable ground-truth agreement (target: sign agreement ≥ 90%, unsafe-called-safe ≈ 0).
-- [ ] `safety_filter.py`: LatentCBF filter + least-restrictive baseline + closed-loop eval in the sim env
+- [x] `safety_filter.py`: LatentCBF filter + least-restrictive baseline + closed-loop eval in the sim env
       (safety rate, mean |Δa|, task success). This filter code is reused unchanged in every later phase.
+      First result (`value_omega3_1c`, 100 episodes): oracle 99% safe, learned `safe`/`lr`/`cbf` 0%.
+- [ ] **Fix the world model.** Its imagined pendulum rights itself (θ=0.1, zero torque: real 0.63 rad at
+      0.8 s, imagined ≈ 0), so the critic thinks weak torques are safe. Try residual prediction and a
+      multi-step rollout loss; check open-loop rollouts against the real sim before retraining V.
 - [ ] Save `visualize_value.py`'s summary numbers into the run JSON, so runs can be compared without screenshots.
 
 Exit gate: filter beats least-restrictive on |Δa| at equal safety in sim. This is the result to reproduce on hardware.
@@ -110,6 +118,22 @@ Goal: the novel contribution, developed where it can be checked against ground t
 **Plan**
 - Rate: control period `dt` = camera period (e.g. 30 Hz → dt 0.033). Rescale horizon and γ (rule 2).
   Torque limit chosen so the viable set is strictly smaller than the constraint set (as in sim).
+- **Camera: Luxonis OAK-1** (IMX378, 12 MP, **rolling shutter**, max 60 FPS; the OAK-1 can also come with an
+  OV9782 global-shutter sensor, 1 MP, up to 120 FPS at 800p — check which variant we have).
+  - Plan for **30 FPS → dt = 1/30 s**. 60 FPS leaves 16.7 ms for frame → DINO → filter → command; too tight
+    until the latency is measured. Pick the rate once, then freeze it: every model and the ground truth
+    are tied to that dt.
+  - Rolling shutter skews a fast-moving pole: short exposure, bright even lighting, check frames at max ω.
+  - Measure end-to-end latency (frame timestamp → motor command) and express it in frames.
+- **Sim matched to the rig (done 2026-11-26, Phase 3 prep):** the env has `dt`, `substeps` (physics steps per
+  frame, torque held constant = zero-order hold) and `action_delay` (frames between choosing and applying an
+  action). `make collect_oak30` = dt 1/30, 10 substeps (physics at 300 Hz). Measured: 1 substep at dt 1/30
+  has 6e-2 state error after 1 s vs a fine reference, 10 substeps 6e-3. Viable fraction inside |θ| ≤ 0.4:
+  0.221 at dt 0.02 → 0.215 at dt 1/30.
+  - Set `--action-delay` to the measured latency for closed-loop evaluation. `ground_truth.py` ignores the
+    delay (its state is only θ, ω), so with a delay it slightly overstates the viable set.
+  - Defaults are unchanged (dt 0.02, 1 substep, no delay; bit-identical to the old env), so existing data
+    and checkpoints stay valid. Run the 1/30 pipeline (collect → train → filter) in sim before Phase 3.
 - Labels and evaluation from the joint encoder: `safe = |θ_enc| ≤ θ_fail` per frame — no hand labeling.
   The encoder also allows an approximate ground truth: fit a pendulum model to logged (θ, ω, u), run
   `ground_truth.py` on it, and compare V to that.

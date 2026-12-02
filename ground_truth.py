@@ -9,8 +9,10 @@ Undiscounted safety value iteration (viability kernel):
 with l(x) = FAIL_ANGLE - |theta|. V(x) >= 0 means some action sequence keeps the pole
 inside |theta| <= FAIL_ANGLE forever; V(x) < 0 means it is doomed, even if l(x) > 0.
 """
+import argparse
+import warnings
 import numpy as np
-from enviornment import Environment, FAIL_ANGLE
+from enviornment import Environment, FAIL_ANGLE, add_env_args, make_env
 
 
 def _physics(env):
@@ -18,13 +20,17 @@ def _physics(env):
 
 
 def step_batch(theta, omega, u, env):
-    """Vectorized copy of Environment.step (same constants, same semi-implicit Euler)."""
+    """Vectorized copy of Environment.step: same constants, same substeps, same semi-implicit Euler,
+    torque held constant over the control period. Ignores env.action_delay (the state here is only
+    (theta, omega), so the ground truth assumes the action acts immediately)."""
     g, m, l, dt, c = _physics(env)
     inertia = m * l ** 2
-    acc = (g / l) * np.sin(theta) + u / inertia - (c / inertia) * omega
-    omega_next = omega + acc * dt
-    theta_next = theta + omega_next * dt
-    return theta_next, omega_next
+    h = dt / env.substeps
+    for _ in range(env.substeps):
+        acc = (g / l) * np.sin(theta) + u / inertia - (c / inertia) * omega
+        omega = omega + acc * h
+        theta = theta + omega * h
+    return theta, omega
 
 
 def _bilinear(V, thetas, omegas, th, om):
@@ -41,9 +47,12 @@ def _bilinear(V, thetas, omegas, th, om):
 
 
 def viability_grid(n_theta=121, n_omega=121, theta_max=0.6, omega_max=3.0,
-                   n_actions=21, max_iters=2000, tol=1e-7):
-    """Returns (thetas, omegas, V) with V of shape (n_theta, n_omega), indexed V[i_theta, j_omega]."""
-    env = Environment()
+                   n_actions=21, max_iters=2000, tol=1e-7, env=None):
+    """Returns (thetas, omegas, V) with V of shape (n_theta, n_omega), indexed V[i_theta, j_omega].
+    env sets the timing (dt, substeps); pass the same env the data was collected / the filter runs in."""
+    env = env if env is not None else Environment()
+    if env.action_delay:
+        warnings.warn("ground truth ignores action_delay: it is the viable set without latency")
     a_max = float(env.action_space.high[0])
     thetas = np.linspace(-theta_max, theta_max, n_theta)
     omegas = np.linspace(-omega_max, omega_max, n_omega)
@@ -68,7 +77,13 @@ def viability_grid(n_theta=121, n_omega=121, theta_max=0.6, omega_max=3.0,
 
 
 if __name__ == "__main__":
-    thetas, omegas, V = viability_grid()
+    p = argparse.ArgumentParser(description="Exact viability kernel on the true (theta, omega) grid.")
+    p.add_argument("--data-dir", default="data/trajectories", help="timing is read from this dataset")
+    add_env_args(p)
+    args = p.parse_args()
+    env = make_env(args, args.data_dir)
+    print(f"dt {env.delta_time:.4f} s ({1 / env.delta_time:.1f} Hz), {env.substeps} physics substeps")
+    thetas, omegas, V = viability_grid(env=env)
     j0 = np.argmin(np.abs(omegas))  # omega = 0 column
     safe_at_rest = thetas[V[:, j0] >= 0]
     print(f"At omega = 0, viable for theta in [{safe_at_rest.min():+.3f}, {safe_at_rest.max():+.3f}] "

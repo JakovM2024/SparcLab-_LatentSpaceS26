@@ -88,8 +88,8 @@ data) so the PCBF bound is meaningful is the core novelty.
 
 | File | Role |
 |---|---|
-| `enviornment.py` | Gymnasium pendulum env, 84×84 RGB obs. **Filename is misspelled on purpose — imports depend on it; don't rename casually.** State (θ, ω), dt 0.02, m 5, l 1, damping 0.1, \|u\| ≤ 10, failure \|θ\| > `FAIL_ANGLE` = 0.4. With this torque limit the pole can't be held from rest past ~0.2 rad, so the viable set is strictly smaller than the constraint set. |
-| `data_collectionINVP.py` | Collects 100 episodes × 200 steps for each policy in `POLICY_TYPES` = pd, noisy_pd, random, pd_then_random. Rolls past failure until \|θ\| ≥ 0.6. Saves `data/trajectories/<policy>_policy.npz` (obs, actions, theta, omega, safe, episode_starts, action_starts; T+1 frames and T actions per episode). |
+| `enviornment.py` | Gymnasium pendulum env, 84×84 RGB obs. **Filename is misspelled on purpose — imports depend on it; don't rename casually.** State (θ, ω), m 5, l 1, damping 0.1, \|u\| ≤ 10, failure \|θ\| > `FAIL_ANGLE` = 0.4. Timing: `dt` (control period = camera frame, default 0.02), `substeps` (physics steps per frame, default 1), `action_delay` (frames of latency, default 0). Timing is saved in each dataset `.npz`; scripts rebuild the env with `make_env(args, data_dir)` (flags `--dt --substeps --action-delay`). OAK-1 rig target: dt 1/30, 10 substeps (`make collect_oak30`). With this torque limit the pole can't be held from rest past ~0.2 rad, so the viable set is strictly smaller than the constraint set. |
+| `data_collectionINVP.py` | Collects 100 episodes × 4 s (200 steps at dt 0.02) for each policy in `POLICY_TYPES` = pd, noisy_pd, random, pd_then_random. Rolls past failure until \|θ\| ≥ 0.6. Saves `data/trajectories/<policy>_policy.npz` (obs, actions, actions_applied, theta, omega, safe, episode_starts, action_starts, dt, substeps, action_delay; T+1 frames and T actions per episode). Flags: `--dt --substeps --action-delay --out-dir --seed`. |
 | `data_utils.py` | `load_split`: train/val split **by whole episode** (frame-level splits leak). |
 | `latent_encoder.py` | `Encoder` (CNN → 16-d latent), `Decoder`, `Dynamics` (MLP on a `WINDOW`=3 latent history + action → next latent), `Margin` (MLP, output `bound·tanh(x/bound)`, bound 2), `WorldModel`. |
 | `train_WM.py` | Stage 1a: autoencoder, brightness-weighted MSE, keeps best-val checkpoint → `encoder.pt`, `decoder.pt`. |
@@ -97,6 +97,7 @@ data) so the PCBF bound is meaningful is the core novelty.
 | `train_margin.py` | Stage 2: margin l(z). Flags for hinge ±1, WGAN rank term, GP (two- or one-sided, target β), `--run-name` writes `data/runs/<name>.json`. Prints nearest-safe distances (hinge ±1 with slope β needs gap ≥ 2/β). |
 | `train_value.py` | Stage 3: actor-critic with the LatentCBF target, clamped to ±`margin_bound`; single critic by default (`--n-critics 2` = TD3 twin critics with min in the target, `--no-target-clamp` reproduces older runs); target smoothing + delayed actor kept from TD3; 50/50 mix of imagined safety rollouts and real nominal transitions, γ annealed 0.9 → 0.99. Saves `value_actor.pt` / `value_critic.pt`. |
 | `value_function.py` | `Actor`, `Critic` (`n_heads` 1 or 2), `load_critic` (infers heads from a checkpoint), `safety_value(actor, critic, w) = Q(w, π(w))`. RL state = window of 3 latents (one frame shows θ but not ω). |
+| `safety_filter.py` | Stage 4: closed-loop eval on the sim pendulum. Filters: `none`, `oracle` (LR on the true value, privileged), `safe` (always π_safe), `lr` (least-restrictive on Q), `cbf` (LatentCBF sampling filter). Nominal = privileged PD tracking a 0.3 rad / 0.5 Hz sinusoid (falls without a filter). Starts sampled inside the true viable set. Reports safety rate, mean \|Δa\|, intervention rate, tracking RMSE, ms/step; `--run-name` → `data/runs/filter_<name>.json`, `--plot` saves θ(t)/torque. |
 | `ground_truth.py` | Value iteration on the true (θ, ω) grid → viability kernel. The answer key for the learned V. |
 | `visualize*.py` | Reconstructions, dynamics rollouts, margin, and learned V vs ground truth (sign agreement, unsafe-called-safe rate). |
 | `data/models/` | Checkpoints: encoder, decoder, dynamics, margin, margin_paper, margin_smoke (`.pt`). |
@@ -137,9 +138,12 @@ Stack: Python 3.10, PyTorch (CUDA if available, else CPU), Gymnasium, NumPy, PIL
 
 Full phased plan (DINO encoder swap → physical pendulum → D1 hourglass): see `ROADMAP.md`.
 
-1. The LatentCBF safety filter itself (sampling-based: candidates from π_nom/π_safe/grid, constraint
-   `Q(z,a) − ε ≥ α (Q(z, π_safe(z)) − ε)`, closest to π_nom, fallback π_safe) + closed-loop eval in
-   the real env vs no filter and least-restrictive switching (metrics: safety rate, mean |Δa|, task success).
+1. **Fix the world model** (blocking). `safety_filter.py` (2026-11-23, `value_omega3_1c`): oracle 99% safe,
+   but `safe`/`lr`/`cbf` all 0%. Cause: the learned latent dynamics are self-righting — from θ=0.1 with zero
+   torque the real pole reaches 0.63 rad at 0.8 s while the imagined one returns to ≈0 (checked with a linear
+   latent→θ probe). So the critic believes weak torques are safe and π_safe pushes too softly. Likely
+   one-step-MSE regression to the mean; try residual prediction (z' = z + f), multi-step rollout loss, and
+   validate open-loop rollouts against the real sim before retraining the value function.
 2. Probabilistic layer: particle/shooting estimate of `P(V(z') ≥ α V(z))`, certified with
    Hoeffding/scenario bounds from [5], and a finite-horizon `(1−δ)^H` claim checked by Monte Carlo
    in the true pendulum (with injected noise).

@@ -9,7 +9,7 @@ import os
 import numpy as np
 import torch
 import matplotlib.pyplot as plt
-from enviornment import Environment, FAIL_ANGLE
+from enviornment import FAIL_ANGLE, add_env_args, make_env
 from latent_encoder import Encoder, WINDOW
 from value_function import Actor, load_critic, safety_value
 from ground_truth import viability_grid
@@ -24,8 +24,7 @@ def load(module, path):
 
 
 @torch.no_grad()
-def learned_grid(encoder, actor, critic, thetas, omegas):
-    env = Environment()
+def learned_grid(encoder, actor, critic, thetas, omegas, env):
     dt = env.delta_time
     frames = []
     for th in thetas:
@@ -49,7 +48,10 @@ if __name__ == "__main__":
     p.add_argument("--n", type=int, default=61, help="grid points per axis")
     p.add_argument("--omega-max", type=float, default=3.0)
     p.add_argument("--save", default=None, help="optional path to save the figure")
+    p.add_argument("--data-dir", default="data/trajectories", help="timing (dt, substeps) is read from this dataset")
+    add_env_args(p)
     args = p.parse_args()
+    env = make_env(args, args.data_dir)
 
     encoder = load(Encoder(latent_size=LATENT_SIZE), "data/models/encoder.pt")
     actor = load(Actor(LATENT_SIZE), f"{args.prefix}_actor.pt")
@@ -57,9 +59,9 @@ if __name__ == "__main__":
 
     thetas = np.linspace(-0.6, 0.6, args.n)
     omegas = np.linspace(-args.omega_max, args.omega_max, args.n)
-    V, pi = learned_grid(encoder, actor, critic, thetas, omegas)
+    V, pi = learned_grid(encoder, actor, critic, thetas, omegas, env)
 
-    gt_th, gt_om, V_gt = viability_grid(theta_max=0.6, omega_max=args.omega_max)
+    gt_th, gt_om, V_gt = viability_grid(theta_max=0.6, omega_max=args.omega_max, env=env)
     # ground truth sampled at the learned grid points (nearest neighbor)
     ii = np.abs(gt_th[:, None] - thetas[None, :]).argmin(0)
     jj = np.abs(gt_om[:, None] - omegas[None, :]).argmin(0)

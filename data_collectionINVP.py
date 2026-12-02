@@ -1,10 +1,11 @@
+import argparse
 import os
 import numpy as np
-from enviornment import Environment, FAIL_ANGLE, MAX_RENDER_ANGLE
+from enviornment import Environment, FAIL_ANGLE, MAX_RENDER_ANGLE, add_env_args, make_env, env_config, steps_for
 
 SEED = 0
 N_EPISODES = 100
-HORIZON = 200          # steps per episode (4 s at dt = 0.02)
+EPISODE_SEC = 4.0      # episode length in seconds (200 steps at dt 0.02, 120 at dt 1/30)
 THETA_STOP = 0.6       # keep rolling past failure until here; must stay below MAX_RENDER_ANGLE
 THETA0_RANGE = 0.4     # initial angle sampled uniformly over the whole safe set
 OMEGA0_RANGE = 3.0     # free fall from 0 to 0.4 rad reaches about 1.2 rad/s
@@ -35,14 +36,20 @@ def policy(env, policy_type, rng, step, switch_step):
     return np.float32(np.clip(u, low, high))
 
 
-def get_data(policy_type, rng, n_episodes=N_EPISODES, horizon=HORIZON, out_dir=OUT_DIR):
-    """Each episode stores T+1 frames and T actions:
+def get_data(policy_type, rng, n_episodes=N_EPISODES, horizon=None, out_dir=OUT_DIR, env=None):
+    """env sets the timing (default: enviornment.py defaults); horizon defaults to EPISODE_SEC of steps.
+    The timing is saved in the .npz so later scripts can rebuild the same env (enviornment.make_env).
+
+    Each episode stores T+1 frames and T actions:
         obs[k], theta[k], omega[k], safe[k]  for frames  k in [episode_starts[i], episode_starts[i+1])
         actions[j]                            for actions j in [action_starts[i],  action_starts[i+1])
     actions[action_starts[i] + t] moves frame episode_starts[i] + t to frame episode_starts[i] + t + 1.
+    With action_delay > 0, `actions` holds the COMMANDED actions (what a policy outputs, as on the
+    real robot) and `actions_applied` the torques the motor actually applied during each step.
     """
-    env = Environment()
-    obs_list, act_list, theta_list, omega_list = [], [], [], []
+    env = env if env is not None else Environment()
+    horizon = horizon if horizon is not None else steps_for(EPISODE_SEC, env.delta_time)
+    obs_list, act_list, applied_list, theta_list, omega_list = [], [], [], [], []
     episode_starts, action_starts = [0], [0]
 
     for _ in range(n_episodes):
@@ -59,6 +66,7 @@ def get_data(policy_type, rng, n_episodes=N_EPISODES, horizon=HORIZON, out_dir=O
             action = policy(env, policy_type, rng, step, switch_step)
             obs, _, _, _, info = env.step(action)
             act_list.append(action)
+            applied_list.append(env.last_applied)
 
             if abs(info["theta"]) >= THETA_STOP:
                 break
@@ -80,17 +88,24 @@ def get_data(policy_type, rng, n_episodes=N_EPISODES, horizon=HORIZON, out_dir=O
         path,
         obs=np.array(obs_list, dtype=np.uint8),
         actions=np.array(act_list, dtype=np.float32).reshape(-1, 1),
+        actions_applied=np.array(applied_list, dtype=np.float32).reshape(-1, 1),
         theta=theta,
         omega=np.array(omega_list, dtype=np.float32),
         safe=safe,
         episode_starts=np.array(episode_starts),
         action_starts=np.array(action_starts),
+        **env_config(env),   # dt, substeps, action_delay
     )
-    print(f"{policy_type:>15}: {len(obs_list)} frames, {(~safe).sum()} failed "
+    print(f"{policy_type:>15}: dt {env.delta_time:.4f}, {len(obs_list)} frames, {(~safe).sum()} failed "
           f"({(~safe).mean():.1%}), saved to {path}")
 
 
 if __name__ == "__main__":
-    rng = np.random.default_rng(SEED)
+    p = argparse.ArgumentParser(description="Collect pendulum trajectories for every policy type.")
+    p.add_argument("--out-dir", default=OUT_DIR)
+    p.add_argument("--seed", type=int, default=SEED)
+    add_env_args(p)   # no data_dir here: unset flags use the enviornment.py defaults
+    args = p.parse_args()
+    rng = np.random.default_rng(args.seed)
     for policy_type in POLICY_TYPES:
-        get_data(policy_type, rng)
+        get_data(policy_type, rng, out_dir=args.out_dir, env=make_env(args))

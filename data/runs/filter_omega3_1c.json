@@ -1,0 +1,63 @@
+{
+  "config": {
+    "prefix": "data/models/value_omega3_1c",
+    "filters": [
+      "none",
+      "oracle",
+      "safe",
+      "lr",
+      "cbf"
+    ],
+    "episodes": 100,
+    "steps": 250,
+    "alpha": 0.9,
+    "eps": 0.1,
+    "n_samples": 41,
+    "ref_amp": 0.3,
+    "ref_freq": 0.5,
+    "kp": 100.0,
+    "kd": 32.0,
+    "start_margin": 0.02,
+    "oracle_margin": 0.05,
+    "seed": 0,
+    "run_name": "omega3_1c",
+    "plot": "/tmp/vtest/filter_omega3_1c.png"
+  },
+  "results": {
+    "none": {
+      "safety_rate": 0.0,
+      "mean_abs_delta_a": 0.0,
+      "intervention_rate": 0.0,
+      "tracking_rmse": NaN,
+      "filter_ms_per_step": 0.0006949163305233774
+    },
+    "oracle": {
+      "safety_rate": 0.99,
+      "mean_abs_delta_a": 6.1095363611024505,
+      "intervention_rate": 0.33471340139882627,
+      "tracking_rmse": 0.25359741358761473,
+      "filter_ms_per_step": 0.0726048424934654
+    },
+    "safe": {
+      "safety_rate": 0.0,
+      "mean_abs_delta_a": 6.4597112524723235,
+      "intervention_rate": 0.800114547537228,
+      "tracking_rmse": NaN,
+      "filter_ms_per_step": 0.10069888858621412
+    },
+    "lr": {
+      "safety_rate": 0.0,
+      "mean_abs_delta_a": 3.9371025714096355,
+      "intervention_rate": 0.44363992172211353,
+      "tracking_rmse": NaN,
+      "filter_ms_per_step": 0.18790877057220243
+    },
+    "cbf": {
+      "safety_rate": 0.0,
+      "mean_abs_delta_a": 5.389565456958096,
+      "intervention_rate": 0.7411578391694528,
+      "tracking_rmse": NaN,
+      "filter_ms_per_step": 0.41169432161834724
+    }
+  }
+}

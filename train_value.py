@@ -24,6 +24,7 @@ import torch.nn.functional as F
 from latent_encoder import Encoder, Dynamics, Margin, WINDOW
 from value_function import Actor, Critic, A_MAX, safety_value
 from data_collectionINVP import POLICY_TYPES
+from enviornment import dataset_config, DT, steps_for
 
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 LATENT_SIZE = 16
@@ -41,9 +42,13 @@ def parse_args():
                    help="a' for nominal transitions: the policy's own next action (paper) or pi_safe")
     p.add_argument("--n-envs", type=int, default=256, help="parallel imagined rollouts")
     p.add_argument("--horizon", type=int, default=50, help="imagined steps before a rollout restarts")
+    p.add_argument("--horizon-sec", type=float, default=None,
+                   help="imagination horizon in seconds; overrides --horizon using the dataset's dt (ROADMAP rule 2)")
     p.add_argument("--warmup-steps", type=int, default=20, help="env steps with uniform random actions")
     p.add_argument("--buffer-size", type=int, default=200_000)
     p.add_argument("--gamma", type=float, default=0.99, help="final discount")
+    p.add_argument("--lookahead-sec", type=float, default=None,
+                   help="discount lookahead tau in seconds; overrides --gamma with 1 - dt / tau (ROADMAP rule 2)")
     p.add_argument("--gamma-start", type=float, default=0.9, help="annealed to --gamma over the first half")
     p.add_argument("--lr-actor", type=float, default=1e-4)
     p.add_argument("--lr-critic", type=float, default=3e-4)
@@ -61,7 +66,17 @@ def parse_args():
     p.add_argument("--run-name", default=None, help="if set, write config + metrics to data/runs/value_<name>.json")
     p.add_argument("--log-every", type=int, default=1000)
     p.add_argument("--seed", type=int, default=0)
-    return p.parse_args()
+    args = p.parse_args()
+
+    # Step-based hyperparameters from seconds, using the dt the dataset was collected at.
+    cfg = dataset_config(args.data_dir)
+    args.dt = cfg["dt"] if cfg else DT
+    if args.horizon_sec is not None:
+        args.horizon = steps_for(args.horizon_sec, args.dt)
+    if args.lookahead_sec is not None:
+        args.gamma = 1.0 - args.dt / args.lookahead_sec
+    assert args.gamma_start <= args.gamma < 1.0, (args.gamma_start, args.gamma)
+    return args
 
 
 def load_frozen(module, path):
@@ -195,6 +210,8 @@ def main():
     args = parse_args()
     torch.manual_seed(args.seed)
     print(f"Device: {DEVICE}")
+    print(f"dt {args.dt:.4f} s: horizon {args.horizon} steps ({args.horizon * args.dt:.2f} s), "
+          f"gamma {args.gamma:.4f} (lookahead {args.dt / (1 - args.gamma):.2f} s)")
 
     encoder = load_frozen(Encoder(latent_size=LATENT_SIZE), "data/models/encoder.pt")
     dynamics = load_frozen(Dynamics(latent_size=LATENT_SIZE), "data/models/dynamics.pt")
