@@ -1,10 +1,10 @@
 import numpy as np
-from data_collectionINVP import POLICY_TYPES
+from data_collectionINVP import available_policies
 
 DATA_DIR = "data/trajectories"
 
 
-def load_split(names=POLICY_TYPES, val_fraction=0.1, seed=0, keys=("obs",), data_dir=DATA_DIR):
+def load_split(names=None, val_fraction=0.1, seed=0, keys=("obs",), data_dir=DATA_DIR):
     """Load the policy datasets and split them into train / val by WHOLE EPISODES.
 
     Consecutive frames of one episode are nearly identical, so a random frame-level split
@@ -14,6 +14,7 @@ def load_split(names=POLICY_TYPES, val_fraction=0.1, seed=0, keys=("obs",), data
     Returns (train, val): dicts of concatenated arrays plus "episode_starts" (frame indices
     into the concatenated arrays, length n_episodes + 1).
     """
+    names = names if names is not None else available_policies(data_dir)
     rng = np.random.default_rng(seed)
     parts = {"train": {k: [] for k in keys}, "val": {k: [] for k in keys}}
     starts = {"train": [0], "val": [0]}

@@ -2,7 +2,7 @@ import numpy as np
 import torch
 import matplotlib.pyplot as plt
 from latent_encoder import Encoder, Decoder
-from data_collectionINVP import POLICY_TYPES
+from data_collectionINVP import available_policies
 
 NUM_EXAMPLES = 8
 LATENT_SIZE = 16
@@ -21,7 +21,7 @@ def load_models():
 def load_random_images():
     """Sample frames across all policy datasets; also return the true angle of each."""
     images, thetas = [], []
-    for name in POLICY_TYPES:
+    for name in available_policies("data/trajectories"):
         data = np.load(f"data/trajectories/{name}_policy.npz")
         images.append(data["obs"])
         thetas.append(data["theta"])

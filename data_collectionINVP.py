@@ -10,9 +10,14 @@ THETA_STOP = 0.6       # keep rolling past failure until here; must stay below M
 THETA0_RANGE = 0.4     # initial angle sampled uniformly over the whole safe set
 OMEGA0_RANGE = 3.0     # free fall from 0 to 0.4 rad reaches about 1.2 rad/s
 PD_NOISE_STD = 3.0
+PASSIVE_U_MAX = 2.0         # "passive": small i.i.d. torque in [-2, 2], mean 0 (gravity term at 0.1 rad is ~4.9)
+PASSIVE_OMEGA0_RANGE = 0.5  # "passive" starts close to rest, so the data shows the pole falling from near-still
+PASSIVE_EPISODES = 400      # passive episodes are short (the pole falls in < 1 s); 100 was not enough
 OUT_DIR = "data/trajectories"
 
-POLICY_TYPES = ["pd", "noisy_pd", "random", "pd_then_random"]
+# "passive" (added 2026-12-02): the PD policies always push back toward upright, so without it the data has
+# almost no free falls and the world model learned to right itself (check_dynamics.py, zero-torque test).
+POLICY_TYPES = ["pd", "noisy_pd", "random", "pd_then_random", "passive"]
 
 assert THETA_STOP < MAX_RENDER_ANGLE
 
@@ -30,6 +35,8 @@ def policy(env, policy_type, rng, step, switch_step):
         u = rng.uniform(low, high)
     elif policy_type == "pd_then_random":
         u = pd if step < switch_step else rng.uniform(low, high)
+    elif policy_type == "passive":
+        u = rng.uniform(-PASSIVE_U_MAX, PASSIVE_U_MAX)
     else:
         raise ValueError(f"unknown policy type: {policy_type}")
 
@@ -52,9 +59,10 @@ def get_data(policy_type, rng, n_episodes=N_EPISODES, horizon=None, out_dir=OUT_
     obs_list, act_list, applied_list, theta_list, omega_list = [], [], [], [], []
     episode_starts, action_starts = [0], [0]
 
+    omega0_range = PASSIVE_OMEGA0_RANGE if policy_type == "passive" else OMEGA0_RANGE
     for _ in range(n_episodes):
         theta0 = rng.uniform(-THETA0_RANGE, THETA0_RANGE)
-        omega0 = rng.uniform(-OMEGA0_RANGE, OMEGA0_RANGE)
+        omega0 = rng.uniform(-omega0_range, omega0_range)
         obs, info = env.reset(options={"theta0": theta0, "omega0": omega0})
         switch_step = rng.integers(0, horizon)
 
@@ -100,12 +108,24 @@ def get_data(policy_type, rng, n_episodes=N_EPISODES, horizon=None, out_dir=OUT_
           f"({(~safe).mean():.1%}), saved to {path}")
 
 
+def available_policies(data_dir=OUT_DIR):
+    """Policy types that have a dataset in data_dir. Lets older data folders (collected before a policy
+    type was added) still load; training uses whatever is there."""
+    found = [p for p in POLICY_TYPES if os.path.exists(os.path.join(data_dir, f"{p}_policy.npz"))]
+    if not found:
+        raise FileNotFoundError(f"no *_policy.npz datasets in {data_dir}")
+    return found
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description="Collect pendulum trajectories for every policy type.")
     p.add_argument("--out-dir", default=OUT_DIR)
     p.add_argument("--seed", type=int, default=SEED)
+    p.add_argument("--policies", nargs="+", choices=POLICY_TYPES, default=POLICY_TYPES,
+                   help="which datasets to collect (default: all)")
     add_env_args(p)   # no data_dir here: unset flags use the enviornment.py defaults
     args = p.parse_args()
     rng = np.random.default_rng(args.seed)
-    for policy_type in POLICY_TYPES:
-        get_data(policy_type, rng, out_dir=args.out_dir, env=make_env(args))
+    for policy_type in args.policies:
+        n = PASSIVE_EPISODES if policy_type == "passive" else N_EPISODES
+        get_data(policy_type, rng, n_episodes=n, out_dir=args.out_dir, env=make_env(args))

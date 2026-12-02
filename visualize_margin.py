@@ -3,7 +3,7 @@ import torch
 import matplotlib.pyplot as plt
 from enviornment import Environment, FAIL_ANGLE, MAX_RENDER_ANGLE
 from latent_encoder import Encoder, Margin
-from data_collectionINVP import POLICY_TYPES
+from data_collectionINVP import available_policies
 
 N_DATASET_POINTS = 3000  # dataset frames to scatter on top of the sweep
 SEED = 0
@@ -30,7 +30,7 @@ if __name__ == "__main__":
     # 2) real dataset frames, using the stored true angle and label
     rng = np.random.default_rng(SEED)
     obs, theta, safe = [], [], []
-    for name in POLICY_TYPES:
+    for name in available_policies("data/trajectories"):
         data = np.load(f"data/trajectories/{name}_policy.npz")
         obs.append(data["obs"]); theta.append(data["theta"]); safe.append(data["safe"])
     obs, theta, safe = np.concatenate(obs), np.concatenate(theta), np.concatenate(safe)

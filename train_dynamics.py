@@ -4,14 +4,13 @@ import torch.nn as nn
 import torch.optim as optim
 from torch.utils.data import DataLoader, TensorDataset
 from latent_encoder import Encoder, Dynamics
-from data_collectionINVP import POLICY_TYPES
+from data_collectionINVP import available_policies
 
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 BATCH_SIZE = 64
 LEARNING_RATE = 1e-3
 EPOCHS = 20
-DATASETS = POLICY_TYPES  # pd, noisy_pd, random, pd_then_random
 
 
 def build_window_dataset(encoder: Encoder, data, window: int):
@@ -69,7 +68,7 @@ if __name__ == "__main__":
     print("Encoding episodes...")
     parts = [
         build_window_dataset(encoder, np.load(f"data/trajectories/{name}_policy.npz"), dynamics.window)
-        for name in DATASETS
+        for name in available_policies("data/trajectories")
     ]
     z_windows = torch.cat([p[0] for p in parts])
     act_all = torch.cat([p[1] for p in parts])

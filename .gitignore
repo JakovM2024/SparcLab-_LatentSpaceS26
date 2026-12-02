@@ -35,3 +35,6 @@ build/
 logs/
 
 trajectories/
+# local data backups
+trajectories*/
+data/models_*/

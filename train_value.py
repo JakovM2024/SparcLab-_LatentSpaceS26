@@ -23,7 +23,7 @@ import torch
 import torch.nn.functional as F
 from latent_encoder import Encoder, Dynamics, Margin, WINDOW
 from value_function import Actor, Critic, A_MAX, safety_value
-from data_collectionINVP import POLICY_TYPES
+from data_collectionINVP import available_policies
 from enviornment import dataset_config, DT, steps_for
 
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -96,7 +96,7 @@ def build_nominal_transitions(encoder, margin, data_dir, window):
     Also returns every real window, used as start states for imagined rollouts.
     """
     W, A, W2, A2, starts = [], [], [], [], []
-    for name in POLICY_TYPES:
+    for name in available_policies(data_dir):
         data = np.load(f"{data_dir}/{name}_policy.npz")
         fs, as_ = data["episode_starts"], data["action_starts"]
         obs, acts = data["obs"], data["actions"]

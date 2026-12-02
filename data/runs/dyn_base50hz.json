@@ -1,0 +1,67 @@
+{
+ "config": {
+  "models_dir": "data/models",
+  "data_dir": "data/trajectories",
+  "thetas": [
+   0.05,
+   0.1,
+   0.15,
+   -0.1
+  ],
+  "fall_sec": 1.2,
+  "horizons_sec": [
+   0.1,
+   0.25,
+   0.5,
+   1.0
+  ],
+  "n_starts": 200,
+  "seed": 0,
+  "save": "data/runs/dyn_base50hz.png",
+  "run_name": "base50hz"
+ },
+ "timing": {
+  "dt": 0.02,
+  "substeps": 1,
+  "action_delay": 0
+ },
+ "window": 3,
+ "zero_torque": [
+  {
+   "theta0": 0.05,
+   "real_fail_t": 0.88,
+   "model_fail_t": null,
+   "motion_ratio": -0.11255911538194442,
+   "verdict": "SELF-RIGHTS"
+  },
+  {
+   "theta0": 0.1,
+   "real_fail_t": 0.66,
+   "model_fail_t": null,
+   "motion_ratio": -0.22586766793896115,
+   "verdict": "SELF-RIGHTS"
+  },
+  {
+   "theta0": 0.15,
+   "real_fail_t": 0.52,
+   "model_fail_t": null,
+   "motion_ratio": -0.34397445527272746,
+   "verdict": "SELF-RIGHTS"
+  },
+  {
+   "theta0": -0.1,
+   "real_fail_t": 0.66,
+   "model_fail_t": null,
+   "motion_ratio": -0.1524843994485007,
+   "verdict": "SELF-RIGHTS"
+  }
+ ],
+ "reader_error": 0.011624532728427853,
+ "open_loop_error": {
+  "0.10s (5 steps)": 0.0178306471848465,
+  "0.24s (12 steps)": 0.0316523667223747,
+  "0.50s (25 steps)": 0.0590047822034093,
+  "1.00s (50 steps)": 0.0984919527235408
+ },
+ "decoder_floor": 0.010784635320305824
+}
