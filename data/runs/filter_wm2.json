@@ -1,0 +1,73 @@
+{
+  "config": {
+    "wm_path": "data/models/dynamics_wm2.pt",
+    "prefix": "data/models/value_wm2",
+    "filters": [
+      "none",
+      "oracle",
+      "safe",
+      "lr",
+      "cbf"
+    ],
+    "episodes": 100,
+    "episode_sec": 5.0,
+    "steps": 150,
+    "data_dir": "data/trajectories",
+    "alpha": 0.9,
+    "eps": 0.1,
+    "n_samples": 25,
+    "ref_amp": 0.3,
+    "ref_freq": 0.5,
+    "kp": 100.0,
+    "kd": 32.0,
+    "start_margin": 0.02,
+    "oracle_margin": 0.05,
+    "proprio_noise": [
+      0.0,
+      0.0
+    ],
+    "seed": 0,
+    "run_name": "wm2",
+    "plot": "data/runs/filter_wm2.png",
+    "dt": 0.03333333333333333,
+    "substeps": 10,
+    "action_delay": 0
+  },
+  "results": {
+    "none": {
+      "safety_rate": 0.0,
+      "mean_abs_delta_a": 0.0,
+      "intervention_rate": 0.0,
+      "tracking_rmse": NaN,
+      "filter_ms_per_step": 0.00046505989626274396
+    },
+    "oracle": {
+      "safety_rate": 0.98,
+      "mean_abs_delta_a": 5.656543073401684,
+      "intervention_rate": 0.30798786653185034,
+      "tracking_rmse": 0.24502644919022362,
+      "filter_ms_per_step": 0.37794561047207753
+    },
+    "safe": {
+      "safety_rate": 0.99,
+      "mean_abs_delta_a": 9.2990222136418,
+      "intervention_rate": 0.7779789445450278,
+      "tracking_rmse": 0.22161879487619654,
+      "filter_ms_per_step": 1.0999604891246508
+    },
+    "lr": {
+      "safety_rate": 0.95,
+      "mean_abs_delta_a": 8.997646875120841,
+      "intervention_rate": 0.5762758811716641,
+      "tracking_rmse": 0.20185908773524247,
+      "filter_ms_per_step": 1.2035210400797522
+    },
+    "cbf": {
+      "safety_rate": 0.99,
+      "mean_abs_delta_a": 8.818535520203255,
+      "intervention_rate": 0.7838127807952793,
+      "tracking_rmse": 0.20479096462326415,
+      "filter_ms_per_step": 1.315992485276527
+    }
+  }
+}

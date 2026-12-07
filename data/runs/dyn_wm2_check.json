@@ -1,0 +1,132 @@
+{
+ "config": {
+  "model": "data/models/dynamics_wm2.pt",
+  "tokens_dir": "data/dino_tokens",
+  "data_dir": "data/trajectories",
+  "thetas": [
+   0.05,
+   0.1,
+   0.15,
+   -0.1
+  ],
+  "fall_sec": 1.2,
+  "horizons_sec": [
+   0.1,
+   0.25,
+   0.5,
+   1.0
+  ],
+  "n_starts": 200,
+  "torque_steps": [
+   4,
+   8
+  ],
+  "batch": 50,
+  "seed": 0,
+  "save": "data/runs/dyn_wm2_check.png",
+  "run_name": "wm2_check"
+ },
+ "timing": {
+  "dt": 0.03333333333333333,
+  "substeps": 10,
+  "action_delay": 0
+ },
+ "model": {
+  "action_encoder": "mlp",
+  "state_dim": 2
+ },
+ "zero_torque": [
+  {
+   "theta0": 0.05,
+   "real_fail_t": 0.9,
+   "model_fail_t": 0.8666666666666667,
+   "motion_ratio": 1.117104328005395,
+   "verdict": "FALLS",
+   "state_fail_t": 0.8666666666666667
+  },
+  {
+   "theta0": 0.1,
+   "real_fail_t": 0.6666666666666666,
+   "model_fail_t": 0.6333333333333333,
+   "motion_ratio": 1.1152854882614456,
+   "verdict": "FALLS",
+   "state_fail_t": 0.6333333333333333
+  },
+  {
+   "theta0": 0.15,
+   "real_fail_t": 0.5333333333333333,
+   "model_fail_t": 0.5,
+   "motion_ratio": 1.0880997057853463,
+   "verdict": "FALLS",
+   "state_fail_t": 0.5
+  },
+  {
+   "theta0": -0.1,
+   "real_fail_t": 0.6666666666666666,
+   "model_fail_t": 0.6666666666666666,
+   "motion_ratio": 1.060548258096328,
+   "verdict": "FALLS",
+   "state_fail_t": 0.6666666666666666
+  }
+ ],
+ "reader_error": 0.005388178995677403,
+ "open_loop": {
+  "0.10s (3 steps)": {
+   "theta_err": 0.010311967693269253,
+   "token_mse": 0.027914829552173615,
+   "no_change_theta_err": 0.018609026446938515,
+   "no_change_token_mse": 0.13196879625320435,
+   "state_theta_err": 0.0026257887948304415
+  },
+  "0.27s (8 steps)": {
+   "theta_err": 0.009202225133776665,
+   "token_mse": 0.03666016831994057,
+   "no_change_theta_err": 0.03474923595786095,
+   "no_change_token_mse": 0.2959781289100647,
+   "state_theta_err": 0.007500877138227224
+  },
+  "0.50s (15 steps)": {
+   "theta_err": 0.012181464582681656,
+   "token_mse": 0.0887618437409401,
+   "no_change_theta_err": 0.059613827615976334,
+   "no_change_token_mse": 0.543860673904419,
+   "state_theta_err": 0.01670471392571926
+  },
+  "1.00s (30 steps)": {
+   "theta_err": 0.06656800955533981,
+   "token_mse": 0.5522505640983582,
+   "no_change_theta_err": 0.21119536459445953,
+   "no_change_token_mse": 1.8958001136779785,
+   "state_theta_err": 0.07148555666208267
+  }
+ },
+ "reader_floor": 0.0096823675557971,
+ "torque": {
+  "0.13s (4 steps)": {
+   "real": 0.036943648010492325,
+   "tokens": {
+    "mean": 0.03614158555865288,
+    "ratio": 0.9782895445823669,
+    "same_sign": 1.0
+   },
+   "state": {
+    "mean": 0.04182274267077446,
+    "ratio": 1.1320685148239136,
+    "same_sign": 1.0
+   }
+  },
+  "0.27s (8 steps)": {
+   "real": 0.15196147561073303,
+   "tokens": {
+    "mean": 0.12910784780979156,
+    "ratio": 0.8496090769767761,
+    "same_sign": 0.925
+   },
+   "state": {
+    "mean": 0.15907974541187286,
+    "ratio": 1.0468425750732422,
+    "same_sign": 1.0
+   }
+  }
+ }
+}

@@ -1,0 +1,78 @@
+{
+ "prefix": "data/models/value_wm_h8",
+ "all": {
+  "n": 18566,
+  "sign_agreement": 0.9241624474846494,
+  "unsafe_called_safe": 0.02046870364876891,
+  "safe_called_unsafe": 0.14207973500532356,
+  "frac_gt_unsafe": 0.5447053754174297,
+  "frac_V_neg": 0.5982441021221588
+ },
+ "inside_constraint |theta|<=0.4": {
+  "n": 14676,
+  "sign_agreement": 0.9040610520577814,
+  "unsafe_called_safe": 0.033263699180459586,
+  "safe_called_unsafe": 0.14207973500532356,
+  "frac_gt_unsafe": 0.42402562005996186,
+  "frac_V_neg": 0.4917552466612156
+ },
+ "doomed_but_not_failed": {
+  "n": 6223,
+  "sign_agreement": 0.9667363008195404,
+  "unsafe_called_safe": 0.033263699180459586,
+  "safe_called_unsafe": 0.0,
+  "frac_gt_unsafe": 1.0,
+  "frac_V_neg": 0.9667363008195404
+ },
+ "boundary |V_gt|<0.05": {
+  "n": 161,
+  "sign_agreement": 0.5093167701863354,
+  "unsafe_called_safe": 0.24731182795698925,
+  "safe_called_unsafe": 0.8235294117647058,
+  "frac_gt_unsafe": 0.577639751552795,
+  "frac_V_neg": 0.782608695652174
+ },
+ "margin_sign_vs_|theta|<=0.4": 0.9894430679737154,
+ "per_policy": {
+  "noisy_pd": {
+   "n": 3492,
+   "sign_agreement": 0.9845360824742269,
+   "unsafe_called_safe": 0.005720823798627002,
+   "safe_called_unsafe": 0.01871657754010695,
+   "frac_gt_unsafe": 0.2502863688430699,
+   "frac_V_neg": 0.26288659793814434
+  },
+  "passive": {
+   "n": 7577,
+   "sign_agreement": 0.8883463112049624,
+   "unsafe_called_safe": 0.02344804318488529,
+   "safe_called_unsafe": 0.42874469375379015,
+   "frac_gt_unsafe": 0.7823676916985615,
+   "frac_V_neg": 0.8573313976507853
+  },
+  "pd": {
+   "n": 3467,
+   "sign_agreement": 0.9564464955292761,
+   "unsafe_called_safe": 0.02304147465437788,
+   "safe_called_unsafe": 0.05289672544080604,
+   "frac_gt_unsafe": 0.3129506778194404,
+   "frac_V_neg": 0.3420824920680704
+  },
+  "pd_then_random": {
+   "n": 2862,
+   "sign_agreement": 0.9067085953878407,
+   "unsafe_called_safe": 0.017915309446254073,
+   "safe_called_unsafe": 0.1499388004895961,
+   "frac_gt_unsafe": 0.42907058001397624,
+   "frac_V_neg": 0.5069881201956674
+  },
+  "random": {
+   "n": 1168,
+   "sign_agreement": 0.922945205479452,
+   "unsafe_called_safe": 0.01603206412825651,
+   "safe_called_unsafe": 0.43529411764705883,
+   "frac_gt_unsafe": 0.8544520547945206,
+   "frac_V_neg": 0.9041095890410958
+  }
+ }
+}

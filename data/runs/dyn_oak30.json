@@ -1,0 +1,67 @@
+{
+ "config": {
+  "models_dir": "data/models",
+  "data_dir": "data/trajectories",
+  "thetas": [
+   0.05,
+   0.1,
+   0.15,
+   -0.1
+  ],
+  "fall_sec": 1.2,
+  "horizons_sec": [
+   0.1,
+   0.25,
+   0.5,
+   1.0
+  ],
+  "n_starts": 200,
+  "seed": 0,
+  "save": "data/runs/dyn_oak30.png",
+  "run_name": "oak30"
+ },
+ "timing": {
+  "dt": 0.03333333333333333,
+  "substeps": 10,
+  "action_delay": 0
+ },
+ "window": 3,
+ "zero_torque": [
+  {
+   "theta0": 0.05,
+   "real_fail_t": 0.9,
+   "model_fail_t": 0.8666666666666667,
+   "motion_ratio": 1.1200933618722735,
+   "verdict": "FALLS"
+  },
+  {
+   "theta0": 0.1,
+   "real_fail_t": 0.6666666666666666,
+   "model_fail_t": 0.6,
+   "motion_ratio": 1.13947207772162,
+   "verdict": "FALLS"
+  },
+  {
+   "theta0": 0.15,
+   "real_fail_t": 0.5333333333333333,
+   "model_fail_t": 0.43333333333333335,
+   "motion_ratio": 1.1353274625280014,
+   "verdict": "FALLS"
+  },
+  {
+   "theta0": -0.1,
+   "real_fail_t": 0.6666666666666666,
+   "model_fail_t": 1.2,
+   "motion_ratio": 0.2943216886633129,
+   "verdict": "TOO SLOW"
+  }
+ ],
+ "reader_error": 0.011266465741744145,
+ "open_loop_error": {
+  "0.10s (3 steps)": 0.011114903481801828,
+  "0.27s (8 steps)": 0.02758053534431751,
+  "0.50s (15 steps)": 0.07465771884955935,
+  "1.00s (30 steps)": 0.25251252206785746
+ },
+ "decoder_floor": 0.010100663639605045
+}

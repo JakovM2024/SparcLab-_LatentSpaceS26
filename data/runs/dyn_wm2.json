@@ -1,0 +1,35 @@
+{
+  "config": {
+    "tokens_dir": "data/dino_tokens",
+    "wm_layers": 4,
+    "wm_heads": 6,
+    "wm_ffn": 1536,
+    "wm_action_dim": 16,
+    "action_encoder": "mlp",
+    "proprio": "theta_omega",
+    "state_embed_dim": 16,
+    "state_weight": 1.0,
+    "proprio_noise": [
+      0.0,
+      0.0
+    ],
+    "wm_iters": 50000,
+    "wm_lr": 5e-05,
+    "wm_embed_lr": 0.0005,
+    "wm_batch": 32,
+    "ar_steps": 8,
+    "ar_weight": 0.5,
+    "out": "data/models/dynamics_wm2.pt",
+    "run_name": "wm2",
+    "seed": 0,
+    "total_dim": 416,
+    "state_dim": 2
+  },
+  "final": {
+    "tf_loss": 0.03439342400431633,
+    "ar_loss": 0.03573402165062726,
+    "state_tf_loss": 7.816746652679284e-06,
+    "state_ar_loss": 0.00012407453894047648,
+    "train_sec": 25328.19736433029
+  }
+}

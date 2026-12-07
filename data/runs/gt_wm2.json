@@ -1,0 +1,78 @@
+{
+ "prefix": "data/models/value_wm2",
+ "all": {
+  "n": 18566,
+  "sign_agreement": 0.9934288484326188,
+  "unsafe_called_safe": 0.00019776525264511026,
+  "safe_called_unsafe": 0.01419614338104815,
+  "frac_gt_unsafe": 0.5447053754174297,
+  "frac_V_neg": 0.5510610793924378
+ },
+ "inside_constraint |theta|<=0.4": {
+  "n": 14676,
+  "sign_agreement": 0.9916871082038703,
+  "unsafe_called_safe": 0.0003213883978788366,
+  "safe_called_unsafe": 0.01419614338104815,
+  "frac_gt_unsafe": 0.42402562005996186,
+  "frac_V_neg": 0.4320659580267103
+ },
+ "doomed_but_not_failed": {
+  "n": 6223,
+  "sign_agreement": 0.9996786116021211,
+  "unsafe_called_safe": 0.0003213883978788366,
+  "safe_called_unsafe": 0.0,
+  "frac_gt_unsafe": 1.0,
+  "frac_V_neg": 0.9996786116021211
+ },
+ "boundary |V_gt|<0.05": {
+  "n": 161,
+  "sign_agreement": 0.6459627329192547,
+  "unsafe_called_safe": 0.010752688172043012,
+  "safe_called_unsafe": 0.8235294117647058,
+  "frac_gt_unsafe": 0.577639751552795,
+  "frac_V_neg": 0.9192546583850931
+ },
+ "margin_sign_vs_|theta|<=0.4": 0.993105677044059,
+ "per_policy": {
+  "noisy_pd": {
+   "n": 3492,
+   "sign_agreement": 0.9991408934707904,
+   "unsafe_called_safe": 0.0,
+   "safe_called_unsafe": 0.001145912910618793,
+   "frac_gt_unsafe": 0.2502863688430699,
+   "frac_V_neg": 0.2511454753722795
+  },
+  "passive": {
+   "n": 7577,
+   "sign_agreement": 0.9910254718226211,
+   "unsafe_called_safe": 0.00033738191632928474,
+   "safe_called_unsafe": 0.04002425712553062,
+   "frac_gt_unsafe": 0.7823676916985615,
+   "frac_V_neg": 0.7908143064537416
+  },
+  "pd": {
+   "n": 3467,
+   "sign_agreement": 0.9982693971733487,
+   "unsafe_called_safe": 0.0,
+   "safe_called_unsafe": 0.0025188916876574307,
+   "frac_gt_unsafe": 0.3129506778194404,
+   "frac_V_neg": 0.31468128064609174
+  },
+  "pd_then_random": {
+   "n": 2862,
+   "sign_agreement": 0.9905660377358491,
+   "unsafe_called_safe": 0.0,
+   "safe_called_unsafe": 0.016523867809057527,
+   "frac_gt_unsafe": 0.42907058001397624,
+   "frac_V_neg": 0.4385045422781272
+  },
+  "random": {
+   "n": 1168,
+   "sign_agreement": 0.9845890410958904,
+   "unsafe_called_safe": 0.0,
+   "safe_called_unsafe": 0.10588235294117647,
+   "frac_gt_unsafe": 0.8544520547945206,
+   "frac_V_neg": 0.8698630136986302
+  }
+ }
+}

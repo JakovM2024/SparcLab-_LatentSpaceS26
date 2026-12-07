@@ -90,21 +90,26 @@ data) so the PCBF bound is meaningful is the core novelty.
 |---|---|
 | `enviornment.py` | Gymnasium pendulum env, 84×84 RGB obs. **Filename is misspelled on purpose — imports depend on it; don't rename casually.** State (θ, ω), m 5, l 1, damping 0.1, \|u\| ≤ 10, failure \|θ\| > `FAIL_ANGLE` = 0.4. Timing: `dt` (control period = camera frame, **default 1/30** = the OAK-1 rig since 2026-12-02), `substeps` (physics steps per frame, default 10), `action_delay` (frames of latency, default 0). Timing is saved in each dataset `.npz`; scripts rebuild the env with `make_env(args, data_dir)` (flags `--dt --substeps --action-delay`). Legacy 50 Hz: `--dt 0.02 --substeps 1` (`make collect_50hz`); datasets without timing metadata load as 50 Hz. With this torque limit the pole can't be held from rest past ~0.2 rad, so the viable set is strictly smaller than the constraint set. |
 | `data_collectionINVP.py` | Collects 100 episodes × 4 s (120 steps at dt 1/30) for each policy in `POLICY_TYPES` = pd, noisy_pd, random, pd_then_random, plus 400 short `passive` episodes (near rest, \|u\| ≤ 2: free falls; without them the world model rights itself). Rolls past failure until \|θ\| ≥ 0.6. Saves `data/trajectories/<policy>_policy.npz` (obs, actions, actions_applied, theta, omega, safe, episode_starts, action_starts, dt, substeps, action_delay; T+1 frames and T actions per episode). Flags: `--dt --substeps --action-delay --out-dir --seed --policies`. Loaders use whichever policy files exist (`available_policies`). |
-| `data_utils.py` | `load_split`: train/val split **by whole episode** (frame-level splits leak). |
-| `latent_encoder.py` | `Encoder` (CNN → 16-d latent), `Decoder`, `Dynamics` (MLP on a `WINDOW`=3 latent history + action → next latent), `Margin` (MLP, output `bound·tanh(x/bound)`, bound 2), `WorldModel`. |
-| `train_WM.py` | Stage 1a: autoencoder, brightness-weighted MSE, keeps best-val checkpoint → `encoder.pt`, `decoder.pt`. |
-| `train_dynamics.py` | Stage 1b: frozen encoder, trains `Dynamics` with MSE in latent space → `dynamics.pt`. (Uses all data, no val split.) |
+| `dino_encoder.py` | Frozen DINOv2 ViT-S/14: 84×84 frame → 224×224 → 256 patch tokens × 384. |
+| `cache_features.py` | Stage 0b: encodes every dataset frame once → `data/dino_tokens/<policy>_policy.npz` (~3.7 GB, git-ignored). |
+| `dino_wm.py` | `PendulumVideoTransformer` (DINO-WM): 3-frame token history + action embedding (+ (θ, ω) proprio) per token, causal transformer, token head (next tokens), state head (next (θ, ω)); z = mean-pooled last-frame output (`state_obs`); `predict_next`, `episode_states`, `DINOWMRollouts` (imagination for RL), `load_wm`. |
+| `latent_encoder.py` | `Margin` (MLP, output `bound·tanh(x/bound)`). The old CNN encoder/decoder pipeline was removed 2026-12-07 (in git history before that). |
+| `train_dynamics.py` | Stage 1: trains the DINO-WM on cached tokens: 1-step teacher-forced loss + `--ar-weight` × rollout loss over `--ar-steps` (8; paper code: 2) → `dynamics_<name>.pt`. |
+| `check_dino_wm.py` | World-model gate: zero-torque fall vs the real pole, open-loop θ error vs "no change", torque response ratio. |
 | `train_margin.py` | Stage 2: margin l(z). Flags for hinge ±1, WGAN rank term, GP (two- or one-sided, target β), `--run-name` writes `data/runs/<name>.json`. Prints nearest-safe distances (hinge ±1 with slope β needs gap ≥ 2/β). |
 | `train_value.py` | Stage 3: actor-critic with the LatentCBF target, clamped to ±`margin_bound`; single critic by default (`--n-critics 2` = TD3 twin critics with min in the target, `--no-target-clamp` reproduces older runs); target smoothing + delayed actor kept from TD3; 50/50 mix of imagined safety rollouts and real nominal transitions, γ annealed 0.9 → final γ (from `--lookahead-sec`). Saves `value_actor.pt` / `value_critic.pt`. |
-| `value_function.py` | `Actor`, `Critic` (`n_heads` 1 or 2), `load_critic` (infers heads from a checkpoint), `safety_value(actor, critic, w) = Q(w, π(w))`. RL state = window of 3 latents (one frame shows θ but not ω). |
+| `value_function.py` | `Actor`, `Critic` (`n_heads` 1 or 2; `arch` = `paper` [512]×3 LayerNorm/ReLU, default for training since 2026-12-05, or `small` 2×256 SiLU for older runs), `load_actor` / `load_critic` (infer heads, arch and width from a checkpoint), `safety_value(actor, critic, w) = Q(w, π(w))`. RL state = one DINO-WM latent z (`window=1`; the transformer already mixes in the 3-frame history). |
 | `safety_filter.py` | Stage 4: closed-loop eval on the sim pendulum. Filters: `none`, `oracle` (LR on the true value, privileged), `safe` (always π_safe), `lr` (least-restrictive on Q), `cbf` (LatentCBF sampling filter). Nominal = privileged PD tracking a 0.3 rad / 0.5 Hz sinusoid (falls without a filter). Starts sampled inside the true viable set. Reports safety rate, mean \|Δa\|, intervention rate, tracking RMSE, ms/step; `--run-name` → `data/runs/filter_<name>.json`, `--plot` saves θ(t)/torque. |
 | `ground_truth.py` | Value iteration on the true (θ, ω) grid → viability kernel. The answer key for the learned V. |
-| `visualize*.py` | Reconstructions, dynamics rollouts, margin, and learned V vs ground truth (sign agreement, unsafe-called-safe rate). |
-| `data/models/` | Checkpoints: encoder, decoder, dynamics, margin, margin_paper, margin_smoke (`.pt`). |
+| `diagnose_policy.py` | Explains closed-loop π_safe failures: critic vs actor vs world model, torque response in imagination. |
+| `compare_ground_truth.py` | Learned DINO-WM value vs `ground_truth.py` on every dataset state: sign agreement, unsafe-called-safe (dangerous) vs safe-called-unsafe (conservative), inside the constraint, doomed-but-not-failed, near the boundary, per policy. `--prefix --wm-path --margin --run-name` → `data/runs/gt_<name>.json`. Defaults are the `wm2` models. |
+| `run_wm2_pipeline.sh` | The current recipe: check → gate → margin → value → filter → diagnose for `dynamics_wm2.pt`, with the paper's settings. |
+| `data/models/` | Checkpoints. Current: `dynamics_wm2`, `margin_wm2`, `value_wm2_{actor,critic}`. Older runs (CNN, mean-pooled DINO, PCA, `wm`) kept for comparison. |
 | `data/runs/` | JSON configs + metrics of runs (e.g. `paper.json` = margin with paper hyperparameters). |
 
-Pipeline: `make collect` → `make train` → `make train_dynamics` → `make train_margin` →
-`make train_value` → `make visualize_value` (pass extra flags by calling the scripts directly).
+Pipeline: `make collect` → `make cache` → `make train_dynamics` → `make check_wm` → `make train_margin` →
+`make train_value` → `make compare_gt` → `make safety_filter` (Makefile flags = the `wm2` recipe; pass other
+flags by calling the scripts directly, with `venv/bin/python`).
 `make collect_demo` writes a small held-out noisy-PD set to `data/demo/` (seed 1).
 
 Stack: Python 3.10, PyTorch (CUDA if available, else CPU), Gymnasium, NumPy, PIL, matplotlib.
@@ -123,7 +128,7 @@ Stack: Python 3.10, PyTorch (CUDA if available, else CPU), Gymnasium, NumPy, PIL
 ## Where the code differs from the papers (know before "fixing")
 
 - Margin: the proposal writes hinge ±1 + GP with target 1; the paper uses δ=0 sign + WGAN + GP with β=0.1.
-  `train_margin.py` supports both; `data/runs/paper.json` uses the paper's λ's (λ_rank 0.1, λ_gp 10, β 0.1)
+  `train_margin.py` supports both (`--hinge-delta 0 --bound 1` = the paper's sign term and l = tanh); `data/runs/paper.json` uses the paper's λ's (λ_rank 0.1, λ_gp 10, β 0.1)
   and gets 98% val acc but only 67% accuracy in the |θ| ∈ [0.35, 0.45] band — single-frame latents
   near the boundary overlap (min failed→safe latent distance is 0).
 - Value: the proposal's eq. (4) omits the `(1-γ) l` term; the code follows the paper's target.
@@ -131,25 +136,31 @@ Stack: Python 3.10, PyTorch (CUDA if available, else CPU), Gymnasium, NumPy, PIL
   downward and `value_omega3` drifted to V ≈ −45 with l bounded by ±2), plus a target clamp to ±margin_bound.
   Horizon and γ are set in seconds (`train_value.py` defaults `--horizon-sec 1 --lookahead-sec 2`): 30 steps / γ 0.983
   at dt 1/30, 50 steps / γ 0.99 at dt 0.02 (paper: 8 / 0.995 at 10–15 Hz) — see ROADMAP rule 2.
-  l bounded by 2·tanh(·/2) rather than tanh.
-- World model is a small deterministic CNN autoencoder + MLP dynamics, not an RSSM / DINO-WM. A
-  stochastic or ensembled model will probably be needed for the probabilistic guarantees.
+  l bounded by 2·tanh(·/2) rather than tanh (from `wm2` on: tanh, as the paper).
+  **Open discrepancy, discount γ:** we use γ 0.983 (2 s lookahead at dt 1/30); the paper uses 0.995 per step at
+  10–15 Hz, i.e. a ~13–20 s lookahead (≈ γ 0.9975–0.998 at 30 Hz). Undiscounted viability (`ground_truth.py`) is the
+  γ → 1 limit, so the paper's choice is closer to the true safe set but slower to converge and more exposed to model
+  error. The only evidence against it here (γ 0.994 did worse, 2026-12-02) was on the broken world model, so it is
+  untested: once a `wm2` value works, rerun with `--gamma 0.995` (or `--lookahead-sec 15`) and compare against ground truth.
+- DINO-WM (`dino_wm.py`, from 2026-12-06 `dynamics_wm2.pt`): like the paper's manipulation model it takes
+  **proprioception**: the pendulum's (θ, ω), which the physical rig's IMU measures, embedded into every token, plus a
+  state head predicting the next (θ, ω). Without it torque was nearly invisible to the model (one frame of full torque
+  moves θ ~0.001 rad), imagined torque had ~24–38% of its real effect, and π_safe failed. Torque is min-max rescaled to
+  [0, 1] into an MLP encoder (the old Linear(1,16)+LayerNorm lost the magnitude); training loss is an 8-step rollout
+  (`--ar-steps 8`; paper: 2). `load_wm()` reads the architecture from a checkpoint, so old models still load.
+  Check every world model with `check_dino_wm.py` (test 3 = torque response, ratio should be ≈ 1) before training V;
+  `diagnose_policy.py` explains closed-loop failures of π_safe (critic vs actor vs world model).
+- World model is deterministic (paper's DINO-WM, smaller: 4 layers / 6 heads vs 6 / 16, 50k vs 100k iters).
+  A stochastic or ensembled model will probably be needed for the probabilistic guarantees.
 
 ## Not built yet (next steps)
 
 Full phased plan (DINO encoder swap → physical pendulum → D1 hourglass): see `ROADMAP.md`.
 
-1. **Fix the world model** (blocking). `safety_filter.py` (2026-11-23, `value_omega3_1c`): oracle 99% safe,
-   but `safe`/`lr`/`cbf` all 0%. Cause: the learned latent dynamics were self-righting — from θ=0.1 with zero
-   torque the real pole fails at 0.66 s while the imagined one returns to ≈0. So the critic believed weak
-   torques are safe and π_safe pushed too softly.
-   **Diagnosis (2026-12-02): a data gap, not the architecture.** The PD policies always push toward upright, so
-   the data had almost no free falls. Adding 400 `passive` episodes (same model, same training) fixes the
-   zero-torque test at 50 Hz: all starts FALL within ~0.1 s of the real pole (`data/runs/dyn_base50hz` vs
-   `dyn_passive400`). Cost: open-loop error on recorded trajectories went up (1 s: 0.20 → 0.29 rad). If V or
-   the filter still struggle, try residual prediction (z' = z + f) or a wider dynamics MLP.
-   Check every new dynamics model with `check_dynamics.py` (zero-torque fall + open-loop error, θ read from
-   images) before training V. Next: rerun dynamics → value → filter on the new data.
+1. ~~Fix the world model~~ **done 2026-12-07** (`wm2`): filter `cbf` 99% safe (oracle 98%), V sign agreement with
+   ground truth 99.3%, unsafe-called-safe 0.02% (`data/runs/filter_wm2.json`, `gt_wm2.json`). Open: the CBF
+   filter intervenes on 78% of steps (oracle 31%), V is conservative near the boundary; vision-only ablation
+   (no (θ, ω) proprio) not run; γ 0.995 rerun not run.
 2. Probabilistic layer: particle/shooting estimate of `P(V(z') ≥ α V(z))`, certified with
    Hoeffding/scenario bounds from [5], and a finite-horizon `(1−δ)^H` claim checked by Monte Carlo
    in the true pendulum (with injected noise).

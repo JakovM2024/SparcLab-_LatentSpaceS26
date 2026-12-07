@@ -1,0 +1,43 @@
+{
+  "config": {
+    "encoder": "dino",
+    "features_dir": "data/dino_features",
+    "latent_size": 32,
+    "hidden_size": 128,
+    "epochs": 50,
+    "lr": 0.001,
+    "lambda_hinge": 1.0,
+    "lambda_rank": 0.1,
+    "lambda_gp": 10.0,
+    "beta": 0.1,
+    "one_sided_gp": false,
+    "bound": 2.0,
+    "pca": "data/models/pca_dino.pt",
+    "val_fraction": 0.1,
+    "seed": 0,
+    "out": "data/models/margin_pca.pt",
+    "run_name": "pca"
+  },
+  "boundary_distances": {
+    "0.0": 0.0,
+    "0.1": 1.8541977405548096,
+    "0.5": 4.331234931945801,
+    "0.9": 7.7516655921936035
+  },
+  "final_loss": {
+    "total": -0.017078440178904617,
+    "hinge": 0.09291230063689382,
+    "rank": -2.4485477690111126,
+    "gp": 0.013486403890215513
+  },
+  "val": {
+    "TP": 0.7770199370409234,
+    "TN": 0.2061909758656873,
+    "FP": 0.0,
+    "FN": 0.016789087093389297,
+    "acc": 0.9832109129066107,
+    "band_acc": 0.8565022421524664,
+    "max_dm_mean": 1.1972147226333618,
+    "max_dm_std": 0.33462414145469666
+  }
+}

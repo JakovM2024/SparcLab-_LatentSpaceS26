@@ -1,0 +1,20 @@
+{
+  "config": {
+    "encoder": "dino-wm",
+    "tokens_dir": "data/dino_tokens",
+    "wm_layers": 4,
+    "wm_heads": 6,
+    "wm_ffn": 1536,
+    "wm_action_dim": 16,
+    "wm_iters": 50000,
+    "wm_lr": 5e-05,
+    "wm_batch": 32,
+    "ar_weight": 0.5,
+    "total_dim": 400,
+    "seed": 0
+  },
+  "final": {
+    "tf_loss": 0.044323015321046114,
+    "ar_loss": 0.05776456490159035
+  }
+}

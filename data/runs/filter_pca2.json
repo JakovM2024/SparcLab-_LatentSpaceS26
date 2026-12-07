@@ -1,0 +1,71 @@
+{
+  "config": {
+    "encoder": "dino",
+    "latent_size": 32,
+    "pca": "data/models/pca_dino.pt",
+    "prefix": "data/models/value_pca",
+    "filters": [
+      "none",
+      "oracle",
+      "safe",
+      "lr",
+      "cbf"
+    ],
+    "episodes": 100,
+    "episode_sec": 5.0,
+    "steps": 150,
+    "data_dir": "data/trajectories",
+    "alpha": 0.9,
+    "eps": 0.1,
+    "n_samples": 41,
+    "ref_amp": 0.3,
+    "ref_freq": 0.5,
+    "kp": 100.0,
+    "kd": 32.0,
+    "start_margin": 0.02,
+    "oracle_margin": 0.05,
+    "seed": 0,
+    "run_name": "pca2",
+    "plot": "data/runs/filter_pca2.png",
+    "dt": 0.03333333333333333,
+    "substeps": 10,
+    "action_delay": 0
+  },
+  "results": {
+    "none": {
+      "safety_rate": 0.0,
+      "mean_abs_delta_a": 0.0,
+      "intervention_rate": 0.0,
+      "tracking_rmse": NaN,
+      "filter_ms_per_step": 0.0004269923277764657
+    },
+    "oracle": {
+      "safety_rate": 0.98,
+      "mean_abs_delta_a": 5.652265213555259,
+      "intervention_rate": 0.307941216125118,
+      "tracking_rmse": 0.24502644919022362,
+      "filter_ms_per_step": 0.589594504881701
+    },
+    "safe": {
+      "safety_rate": 0.0,
+      "mean_abs_delta_a": 7.463149606964389,
+      "intervention_rate": 0.6651340996168582,
+      "tracking_rmse": NaN,
+      "filter_ms_per_step": 1.8219750617847912
+    },
+    "lr": {
+      "safety_rate": 0.0,
+      "mean_abs_delta_a": 6.807287743270128,
+      "intervention_rate": 0.5942084942084942,
+      "tracking_rmse": NaN,
+      "filter_ms_per_step": 1.8898420044881379
+    },
+    "cbf": {
+      "safety_rate": 0.0,
+      "mean_abs_delta_a": 6.159725073532191,
+      "intervention_rate": 0.6216836734693878,
+      "tracking_rmse": NaN,
+      "filter_ms_per_step": 1.9452406903507635
+    }
+  }
+}

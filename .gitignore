@@ -38,3 +38,7 @@ trajectories/
 # local data backups
 trajectories*/
 data/models_*/
+
+# cached DINO features (regenerate with `make cache`)
+data/dino_tokens/
+data/dino_features/

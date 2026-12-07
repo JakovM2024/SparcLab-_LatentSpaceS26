@@ -1,0 +1,70 @@
+{
+  "config": {
+    "encoder": "dino",
+    "latent_size": 384,
+    "prefix": "data/models/value_dino",
+    "filters": [
+      "none",
+      "oracle",
+      "safe",
+      "lr",
+      "cbf"
+    ],
+    "episodes": 100,
+    "episode_sec": 5.0,
+    "steps": 150,
+    "data_dir": "data/trajectories",
+    "alpha": 0.9,
+    "eps": 0.1,
+    "n_samples": 41,
+    "ref_amp": 0.3,
+    "ref_freq": 0.5,
+    "kp": 100.0,
+    "kd": 32.0,
+    "start_margin": 0.02,
+    "oracle_margin": 0.05,
+    "seed": 0,
+    "run_name": "dino",
+    "plot": "data/runs/filter_dino.png",
+    "dt": 0.03333333333333333,
+    "substeps": 10,
+    "action_delay": 0
+  },
+  "results": {
+    "none": {
+      "safety_rate": 0.0,
+      "mean_abs_delta_a": 0.0,
+      "intervention_rate": 0.0,
+      "tracking_rmse": NaN,
+      "filter_ms_per_step": 0.0004291632531959742
+    },
+    "oracle": {
+      "safety_rate": 0.98,
+      "mean_abs_delta_a": 5.652265213555259,
+      "intervention_rate": 0.307941216125118,
+      "tracking_rmse": 0.24502644919022362,
+      "filter_ms_per_step": 0.5942699261065645
+    },
+    "safe": {
+      "safety_rate": 0.0,
+      "mean_abs_delta_a": 13.359539446034693,
+      "intervention_rate": 0.7338403041825095,
+      "tracking_rmse": NaN,
+      "filter_ms_per_step": 1.8589677754616862
+    },
+    "lr": {
+      "safety_rate": 0.0,
+      "mean_abs_delta_a": 7.204312567445751,
+      "intervention_rate": 0.41551049448594807,
+      "tracking_rmse": NaN,
+      "filter_ms_per_step": 1.9090276179530548
+    },
+    "cbf": {
+      "safety_rate": 0.0,
+      "mean_abs_delta_a": 8.805039081371905,
+      "intervention_rate": 0.5752093802345059,
+      "tracking_rmse": NaN,
+      "filter_ms_per_step": 2.007132547177044
+    }
+  }
+}

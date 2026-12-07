@@ -1,0 +1,202 @@
+{
+ "config": {
+  "wm_path": "data/models/dynamics_wm2.pt",
+  "prefix": "data/models/value_wm2",
+  "margin": "data/models/margin_wm2.pt",
+  "margin_hidden": 512,
+  "margin_bound": 1.0,
+  "tokens_dir": "data/dino_tokens",
+  "data_dir": "data/trajectories",
+  "episodes": 20,
+  "episode_sec": 5.0,
+  "horizon": 16,
+  "n_samples": 25,
+  "start_margin": 0.02,
+  "cov_dtheta": 0.02,
+  "cov_domega": 0.1,
+  "batch": 32,
+  "seed": 0,
+  "run_name": "wm2",
+  "plot": "data/runs/diag_wm2.png",
+  "dt": 0.03333333333333333,
+  "substeps": 10,
+  "action_delay": 0
+ },
+ "summary": {
+  "episodes": 20,
+  "safety_rate": 1.0,
+  "steps": 3000,
+  "V_sign_agreement_closed_loop": 0.997,
+  "unsafe_called_safe_closed_loop": 0.0,
+  "safe_called_unsafe_closed_loop": 0.003,
+  "V_pos_while_doomed": null,
+  "actor_gap_mean": 0.12019944241146246,
+  "actor_gap_p90": 0.532652422785759,
+  "q_vs_true_rank_corr": 0.35385974812116855,
+  "coverage_closed_loop_median": 225.0,
+  "coverage_dataset_median": 125.0,
+  "frac_steps_uncovered": 0.0013333333333333333,
+  "frac_steps_below_dataset_p5": 0.017333333333333333,
+  "V_sign_agreement_uncovered": 0.75,
+  "V_sign_agreement_covered": 0.9973297730307076,
+  "imagination_recall": null,
+  "imagination_false_alarm": 0.0,
+  "blame_counts": {
+   "critic": 0,
+   "actor": 0
+  },
+  "fatal_steps_found": 0,
+  "imagined_theta_err_h1": 0.012110635950433789,
+  "imagined_theta_err_h8": 0.008603179270055201,
+  "imagined_theta_err_h16": 0.01080142459897885,
+  "action_effect_real_mean": 0.7154289344028945,
+  "action_effect_imagined_mean": 0.7011123299598694,
+  "action_effect_ratio": 0.9799887818977102,
+  "action_effect_sign_agreement": 1.0,
+  "frac_push_with_velocity_actor": 0.3892857142857143,
+  "frac_push_with_velocity_Qmax": 0.4035714285714286,
+  "frac_push_with_velocity_truebest": 0.6392857142857142
+ },
+ "episodes": [
+  {
+   "episode": 0,
+   "failed": false,
+   "steps": 150,
+   "fail_t": null,
+   "doom_t": null
+  },
+  {
+   "episode": 1,
+   "failed": false,
+   "steps": 150,
+   "fail_t": null,
+   "doom_t": null
+  },
+  {
+   "episode": 2,
+   "failed": false,
+   "steps": 150,
+   "fail_t": null,
+   "doom_t": null
+  },
+  {
+   "episode": 3,
+   "failed": false,
+   "steps": 150,
+   "fail_t": null,
+   "doom_t": null
+  },
+  {
+   "episode": 4,
+   "failed": false,
+   "steps": 150,
+   "fail_t": null,
+   "doom_t": null
+  },
+  {
+   "episode": 5,
+   "failed": false,
+   "steps": 150,
+   "fail_t": null,
+   "doom_t": null
+  },
+  {
+   "episode": 6,
+   "failed": false,
+   "steps": 150,
+   "fail_t": null,
+   "doom_t": null
+  },
+  {
+   "episode": 7,
+   "failed": false,
+   "steps": 150,
+   "fail_t": null,
+   "doom_t": null
+  },
+  {
+   "episode": 8,
+   "failed": false,
+   "steps": 150,
+   "fail_t": null,
+   "doom_t": null
+  },
+  {
+   "episode": 9,
+   "failed": false,
+   "steps": 150,
+   "fail_t": null,
+   "doom_t": null
+  },
+  {
+   "episode": 10,
+   "failed": false,
+   "steps": 150,
+   "fail_t": null,
+   "doom_t": null
+  },
+  {
+   "episode": 11,
+   "failed": false,
+   "steps": 150,
+   "fail_t": null,
+   "doom_t": null
+  },
+  {
+   "episode": 12,
+   "failed": false,
+   "steps": 150,
+   "fail_t": null,
+   "doom_t": null
+  },
+  {
+   "episode": 13,
+   "failed": false,
+   "steps": 150,
+   "fail_t": null,
+   "doom_t": null
+  },
+  {
+   "episode": 14,
+   "failed": false,
+   "steps": 150,
+   "fail_t": null,
+   "doom_t": null
+  },
+  {
+   "episode": 15,
+   "failed": false,
+   "steps": 150,
+   "fail_t": null,
+   "doom_t": null
+  },
+  {
+   "episode": 16,
+   "failed": false,
+   "steps": 150,
+   "fail_t": null,
+   "doom_t": null
+  },
+  {
+   "episode": 17,
+   "failed": false,
+   "steps": 150,
+   "fail_t": null,
+   "doom_t": null
+  },
+  {
+   "episode": 18,
+   "failed": false,
+   "steps": 150,
+   "fail_t": null,
+   "doom_t": null
+  },
+  {
+   "episode": 19,
+   "failed": false,
+   "steps": 150,
+   "fail_t": null,
+   "doom_t": null
+  }
+ ]
+}

@@ -1,9 +1,12 @@
 """Stage 4: closed-loop safety filtering on the (simulated) pendulum.
 
-The filter only sees images. Each frame is encoded, and the last WINDOW latents form the state
-z_window that the critic and the safety policy take. The nominal policy is a privileged, state-based
-PD controller (it reads theta and omega directly). It tracks a sinusoidal reference that is
-aggressive enough to make the pole fall when nothing filters it.
+The filter only sees images. Each frame is DINO-encoded and fed through a frozen
+VideoTransformer that maintains a 3-frame token history. The 400-d mean-pooled output
+is the RL observation that the critic and safety policy take (window=1).
+
+The nominal policy is a privileged, state-based PD controller (it reads theta and omega
+directly). It tracks a sinusoidal reference that is aggressive enough to make the pole
+fall when nothing filters it.
 
 Filters
   none : apply the nominal action.
@@ -21,7 +24,7 @@ Each episode starts from a state inside the TRUE viable set (ground_truth.py), s
 avoidable and counts against the filter. Every filter gets the same start states and reference phases.
 
 Example:
-    python3 safety_filter.py --prefix data/models/value_omega3_1c --run-name omega3_1c --plot data/runs/filter_omega3_1c.png
+    python3 safety_filter.py --run-name wm --plot data/runs/filter_wm.png
 """
 import argparse
 import json
@@ -29,19 +32,22 @@ import os
 import time
 import numpy as np
 import torch
+from dino_encoder import DinoEncoder
+from dino_wm import load_wm
 from enviornment import FAIL_ANGLE, add_env_args, make_env, env_config, steps_for
-from latent_encoder import Encoder, WINDOW
-from value_function import Actor, load_critic, A_MAX
+from value_function import load_actor, load_critic, A_MAX
 from ground_truth import viability_grid, _bilinear, step_batch
 
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-LATENT_SIZE = 16
-INTERVENE_TOL = 1e-3   # |a - a_nom| above this counts as an intervention
+INTERVENE_TOL = 1e-3
 
 
 def parse_args():
     p = argparse.ArgumentParser(description="Closed-loop evaluation of latent safety filters.")
-    p.add_argument("--prefix", default="data/models/value", help="loads <prefix>_actor.pt / _critic.pt")
+    p.add_argument("--wm-path", default="data/models/dynamics_wm.pt",
+                   help="trained VideoTransformer checkpoint")
+    p.add_argument("--prefix", default="data/models/value_wm",
+                   help="loads <prefix>_actor.pt / _critic.pt")
     p.add_argument("--filters", nargs="+", default=["none", "oracle", "safe", "lr", "cbf"],
                    choices=["none", "oracle", "safe", "lr", "cbf"])
     p.add_argument("--episodes", type=int, default=100)
@@ -61,6 +67,9 @@ def parse_args():
     p.add_argument("--oracle-margin", type=float, default=0.05,
                    help="oracle switches when the true next-state value would drop below this (0.005 hugs the "
                         "boundary and fails ~80%% from grid interpolation error; 0.05 gives ~97%%)")
+    p.add_argument("--proprio-noise", type=float, nargs=2, default=[0.0, 0.0], metavar=("THETA", "OMEGA"),
+                   help="std of Gaussian noise on the measured theta (rad) / omega (rad/s) given to a world model "
+                        "with proprioception (simulated IMU)")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--run-name", default=None, help="writes data/runs/filter_<name>.json")
     p.add_argument("--plot", default=None, help="save theta(t) and actions of the first episodes to this path")
@@ -68,13 +77,7 @@ def parse_args():
     return p.parse_args()
 
 
-def load(module, path):
-    module.load_state_dict(torch.load(path, weights_only=True, map_location=DEVICE))
-    return module.to(DEVICE).eval()
-
-
 class TrueValue:
-    """Ground-truth safety value V(theta, omega) from ground_truth.py, interpolated."""
     def __init__(self, env):
         self.thetas, self.omegas, self.V = viability_grid(env=env)
 
@@ -83,7 +86,6 @@ class TrueValue:
 
 
 def sample_starts(n, rng, margin, true_v):
-    """Start states (theta, omega) strictly inside the true viable set."""
     starts = []
     while len(starts) < n:
         th, om = rng.uniform(-FAIL_ANGLE, FAIL_ANGLE), rng.uniform(-2.5, 2.5)
@@ -92,18 +94,63 @@ def sample_starts(n, rng, margin, true_v):
     return starts
 
 
-def encode(encoder, frames):
-    return encoder(torch.from_numpy(np.ascontiguousarray(frames)).to(DEVICE))
+class WMState:
+    """Maintains the DINO token history (and, for a world model with proprioception, the measured
+    (theta, omega) history: the IMU) for the VideoTransformer encoder."""
 
+    def __init__(self, dino_enc, wm_model, device, proprio_noise=(0.0, 0.0), rng=None):
+        from dino_wm import HISTORY_FRAMES
+        self.dino = dino_enc
+        self.wm = wm_model
+        self.device = device
+        self.n_frames = HISTORY_FRAMES
+        self.token_hist = None
+        self.prev_actions = None
+        self.state_hist = None
+        self.noise = np.asarray(proprio_noise, dtype=np.float32)
+        self.rng = rng if rng is not None else np.random.default_rng(0)
 
-def initial_window(env, encoder, th, om):
-    """Latents of the WINDOW frames leading up to (th, om), assuming constant omega (as in visualize_value)."""
-    frames = []
-    for k in range(WINDOW - 1, -1, -1):  # oldest first
-        env.state = np.array([th - k * om * env.delta_time, om], dtype=np.float32)
-        frames.append(env.render())
-    env.state = np.array([th, om], dtype=np.float32)
-    return encode(encoder, np.stack(frames))  # (WINDOW, L)
+    def _measure(self, th, om):
+        """IMU reading of (theta, omega) as a (1, 1, state_dim) tensor."""
+        s = np.array([th, om], dtype=np.float32) + self.rng.normal(size=2).astype(np.float32) * self.noise
+        return torch.from_numpy(s[:self.wm.state_dim]).to(self.device).view(1, 1, -1)
+
+    def init_window(self, env, th, om):
+        frames = []
+        for k in range(self.n_frames - 1, -1, -1):
+            env.state = np.array([th - k * om * env.delta_time, om], dtype=np.float32)
+            frames.append(env.render())
+        env.state = np.array([th, om], dtype=np.float32)
+        with torch.no_grad():
+            tokens = self.dino.encode_tokens(
+                torch.from_numpy(np.stack(frames)).to(self.device))
+        self.token_hist = tokens.unsqueeze(0)
+        self.prev_actions = torch.zeros(1, self.n_frames - 1, device=self.device)   # actions before the window: unknown, 0
+        if self.wm.state_dim:
+            self.state_hist = torch.cat([self._measure(th - k * om * env.delta_time, om)
+                                         for k in range(self.n_frames - 1, -1, -1)], dim=1)
+        return self._obs()
+
+    def push(self, obs_frame, action, state=None):
+        # `action` was applied at the previous newest frame and produced obs_frame
+        self.prev_actions = torch.cat([
+            self.prev_actions[:, 1:],
+            torch.tensor([[action]], device=self.device, dtype=torch.float32)
+        ], dim=1)
+        with torch.no_grad():
+            tokens = self.dino.encode_tokens(
+                torch.from_numpy(np.ascontiguousarray(obs_frame[None])).to(self.device))
+        self.token_hist = torch.cat([
+            self.token_hist[:, 1:], tokens.unsqueeze(0)
+        ], dim=1)
+        if self.wm.state_dim:
+            self.state_hist = torch.cat([self.state_hist[:, 1:], self._measure(*state)], dim=1)
+        return self._obs()
+
+    @torch.no_grad()
+    def _obs(self):
+        from dino_wm import state_obs
+        return state_obs(self.wm, self.token_hist, self.prev_actions, self.state_hist)   # same convention as training
 
 
 def nominal_action(theta, omega, t, phase, args):
@@ -115,7 +162,6 @@ def nominal_action(theta, omega, t, phase, args):
 
 
 def filter_action(kind, w, a_nom, actor, critic, cand, args, state=None, env=None, true_v=None):
-    """Returns the action to apply. state/env/true_v are only used by the privileged oracle."""
     if kind == "none":
         return a_nom
     if kind == "oracle":
@@ -125,16 +171,15 @@ def filter_action(kind, w, a_nom, actor, critic, cand, args, state=None, env=Non
         acts = cand[:, 0].cpu().numpy()
         return float(acts[np.argmax(true_v(*step_batch(th, om, acts, env)))])
     w1 = w.unsqueeze(0)
-    a_safe = actor(w1)  # (1, 1)
+    a_safe = actor(w1)
     if kind == "safe":
         return a_safe.item()
     if kind == "lr":
         q_nom = critic.q_min(w1, torch.tensor([[a_nom]], device=DEVICE))
         return a_nom if q_nom.item() >= args.eps else a_safe.item()
-
-    acts = torch.cat([cand, torch.tensor([[a_nom]], device=DEVICE), a_safe])  # (K, 1), pi_safe last
+    acts = torch.cat([cand, torch.tensor([[a_nom]], device=DEVICE), a_safe])
     q = critic.q_min(w1.expand(len(acts), -1, -1), acts)
-    v = q[-1]  # Q(z, pi_safe(z)) = V(z)
+    v = q[-1]
     ok = (q - args.eps) >= args.alpha * (v - args.eps)
     if not ok.any():
         return a_safe.item()
@@ -144,9 +189,9 @@ def filter_action(kind, w, a_nom, actor, critic, cand, args, state=None, env=Non
 
 
 @torch.no_grad()
-def run_episode(kind, start, phase, env, encoder, actor, critic, cand, args, true_v):
+def run_episode(kind, start, phase, env, wm_state, actor, critic, cand, args, true_v):
     env.reset(options={"theta0": start[0], "omega0": start[1]})
-    w = initial_window(env, encoder, *start)
+    w = wm_state.init_window(env, *start)
     log = {"theta": [], "ref": [], "a_nom": [], "a": []}
     failed, filter_time = False, 0.0
     for k in range(args.steps):
@@ -155,9 +200,8 @@ def run_episode(kind, start, phase, env, encoder, actor, critic, cand, args, tru
         t0 = time.perf_counter()
         a = filter_action(kind, w, a_nom, actor, critic, cand, args, (th, om), env, true_v)
         filter_time += time.perf_counter() - t0
-
         obs, _, _, _, info = env.step(np.array([a], dtype=np.float32))
-        w = torch.cat([w[1:], encode(encoder, obs[None])])
+        w = wm_state.push(obs, a, (float(env.state[0]), float(env.state[1])))
         for key, val in (("theta", th), ("ref", ref), ("a_nom", a_nom), ("a", a)):
             log[key].append(val)
         if info["failed"]:
@@ -177,7 +221,7 @@ def summarize(results):
         "safety_rate": float(np.mean([not f for f, _, _ in results])),
         "mean_abs_delta_a": float(da.mean()),
         "intervention_rate": float(np.mean(da > INTERVENE_TOL)),
-        "tracking_rmse": rmse,   # over episodes that did not fail
+        "tracking_rmse": rmse,
         "filter_ms_per_step": 1000 * float(np.mean([t for _, t, _ in results])),
     }
 
@@ -219,13 +263,16 @@ def main():
     rng = np.random.default_rng(args.seed)
     torch.manual_seed(args.seed)
 
-    encoder = load(Encoder(latent_size=LATENT_SIZE), "data/models/encoder.pt")
-    actor = load(Actor(LATENT_SIZE), f"{args.prefix}_actor.pt")
-    critic = load_critic(f"{args.prefix}_critic.pt", LATENT_SIZE, DEVICE)
+    _dino = DinoEncoder(device=DEVICE)
+    _wm = load_wm(args.wm_path, DEVICE)
+    wm_state = WMState(_dino, _wm, DEVICE, args.proprio_noise, np.random.default_rng(args.seed + 1))
+
+    actor = load_actor(f"{args.prefix}_actor.pt", _wm.total_dim, DEVICE, window=1)
+    critic = load_critic(f"{args.prefix}_critic.pt", _wm.total_dim, DEVICE, window=1)
     cand = torch.linspace(-A_MAX, A_MAX, args.n_samples, device=DEVICE).unsqueeze(-1)
 
     env = make_env(args, args.data_dir)
-    for key, val in env_config(env).items():   # log the timing actually used in the run JSON
+    for key, val in env_config(env).items():
         setattr(args, key, val)
     if args.steps is None:
         args.steps = steps_for(args.episode_sec, env.delta_time)
@@ -237,7 +284,7 @@ def main():
 
     all_logs, summary = {}, {}
     for kind in args.filters:
-        all_logs[kind] = [run_episode(kind, s, ph, env, encoder, actor, critic, cand, args, true_v)
+        all_logs[kind] = [run_episode(kind, s, ph, env, wm_state, actor, critic, cand, args, true_v)
                           for s, ph in zip(starts, phases)]
         summary[kind] = summarize(all_logs[kind])
 

@@ -1,0 +1,89 @@
+{
+ "config": {
+  "model": "data/models/dynamics_wm.pt",
+  "run_config": "data/runs/dyn_wm.json",
+  "tokens_dir": "data/dino_tokens",
+  "data_dir": "data/trajectories",
+  "thetas": [
+   0.05,
+   0.1,
+   0.15,
+   -0.1
+  ],
+  "fall_sec": 1.2,
+  "horizons_sec": [
+   0.1,
+   0.25,
+   0.5,
+   1.0
+  ],
+  "n_starts": 200,
+  "batch": 50,
+  "seed": 0,
+  "save": "data/runs/dyn_wm_check.png",
+  "run_name": "wm_check"
+ },
+ "timing": {
+  "dt": 0.03333333333333333,
+  "substeps": 10,
+  "action_delay": 0
+ },
+ "zero_torque": [
+  {
+   "theta0": 0.05,
+   "real_fail_t": 0.9,
+   "model_fail_t": 0.7,
+   "motion_ratio": 1.271323627961046,
+   "verdict": "FALLS"
+  },
+  {
+   "theta0": 0.1,
+   "real_fail_t": 0.6666666666666666,
+   "model_fail_t": 0.5333333333333333,
+   "motion_ratio": 1.1926272971373137,
+   "verdict": "FALLS"
+  },
+  {
+   "theta0": 0.15,
+   "real_fail_t": 0.5333333333333333,
+   "model_fail_t": 0.43333333333333335,
+   "motion_ratio": 1.2185878679304727,
+   "verdict": "FALLS"
+  },
+  {
+   "theta0": -0.1,
+   "real_fail_t": 0.6666666666666666,
+   "model_fail_t": 0.5666666666666667,
+   "motion_ratio": 1.1912997727923809,
+   "verdict": "FALLS"
+  }
+ ],
+ "reader_error": 0.005388178995677403,
+ "open_loop": {
+  "0.10s (3 steps)": {
+   "theta_err": 0.01503004040569067,
+   "token_mse": 0.08802241832017899,
+   "no_change_theta_err": 0.018609026446938515,
+   "no_change_token_mse": 0.13196879625320435
+  },
+  "0.27s (8 steps)": {
+   "theta_err": 0.04251144826412201,
+   "token_mse": 0.3306712210178375,
+   "no_change_theta_err": 0.03474923595786095,
+   "no_change_token_mse": 0.2959781289100647
+  },
+  "0.50s (15 steps)": {
+   "theta_err": 0.10203345119953156,
+   "token_mse": 0.936987578868866,
+   "no_change_theta_err": 0.059613827615976334,
+   "no_change_token_mse": 0.543860673904419
+  },
+  "1.00s (30 steps)": {
+   "theta_err": 0.29798009991645813,
+   "token_mse": 2.3945398330688477,
+   "no_change_theta_err": 0.21119536459445953,
+   "no_change_token_mse": 1.8958001136779785
+  }
+ },
+ "reader_floor": 0.0096823675557971
+}

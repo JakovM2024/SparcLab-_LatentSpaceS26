@@ -1,0 +1,42 @@
+{
+  "config": {
+    "encoder": "dino",
+    "features_dir": "data/dino_features",
+    "latent_size": 384,
+    "hidden_size": 256,
+    "epochs": 50,
+    "lr": 0.001,
+    "lambda_hinge": 1.0,
+    "lambda_rank": 0.1,
+    "lambda_gp": 10.0,
+    "beta": 0.1,
+    "one_sided_gp": false,
+    "bound": 2.0,
+    "val_fraction": 0.1,
+    "seed": 0,
+    "out": "data/models/margin_dino.pt",
+    "run_name": "dino"
+  },
+  "boundary_distances": {
+    "0.0": 0.0,
+    "0.1": 2.1282145977020264,
+    "0.5": 4.581350326538086,
+    "0.9": 7.845088481903076
+  },
+  "final_loss": {
+    "total": -0.007680015213656844,
+    "hinge": 0.104715907913551,
+    "rank": -2.5796099211040295,
+    "gp": 0.014556507481948325
+  },
+  "val": {
+    "TP": 0.7770199370409234,
+    "TN": 0.2061909758656873,
+    "FP": 0.0,
+    "FN": 0.016789087093389297,
+    "acc": 0.9832109129066107,
+    "band_acc": 0.8565022421524664,
+    "max_dm_mean": 1.1322280168533325,
+    "max_dm_std": 0.33383071422576904
+  }
+}
