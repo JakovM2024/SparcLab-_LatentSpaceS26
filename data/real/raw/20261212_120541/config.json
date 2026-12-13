@@ -1,0 +1,29 @@
+{
+  "policies": [
+    "pd"
+  ],
+  "episodes": 3,
+  "out_dir": "data/real/raw",
+  "seed": null,
+  "dry_run": false,
+  "fps": 30.0,
+  "cam_size": 256,
+  "roi": null,
+  "img_size": 256,
+  "exposure_us": 3000,
+  "iso": 800,
+  "focus": null,
+  "kp": 5.1,
+  "kd": 0.536,
+  "u_max": 1.0,
+  "noise_frac": 0.3,
+  "passive_frac": 0.2,
+  "episode_sec": 4.0,
+  "theta_stop": 0.6,
+  "theta_max": 1.2,
+  "arm_deg": 5.0,
+  "settle_sec": 0.3,
+  "hold_sec": 1.0,
+  "kick_frames": 8,
+  "stale_ms": 30.0
+}

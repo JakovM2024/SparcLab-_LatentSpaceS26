@@ -30,6 +30,7 @@ import time
 import numpy as np
 import rclpy
 from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
 from me130_interfaces.msg import EncoderState, MotorCommand, PendulumAngle
 
 from oak import OakCamera
@@ -47,8 +48,8 @@ class RigIO(Node):
         self.angle = None          # (t_recv, theta, omega)
         self.recording = False
         self.angle_log, self.enc_log = [], []
-        self.create_subscription(PendulumAngle, "/pendulum/angle", self._on_angle, 50)
-        self.create_subscription(EncoderState, "/encoder/state", self._on_enc, 50)
+        self.create_subscription(PendulumAngle, "/pendulum/angle", self._on_angle, qos_profile_sensor_data)
+        self.create_subscription(EncoderState, "/encoder/state", self._on_enc, qos_profile_sensor_data)
         self.pub = self.create_publisher(MotorCommand, "/motor/command", 10)
 
     def _on_angle(self, m):
@@ -233,7 +234,7 @@ def main():
                 if step >= horizon or abs(theta) >= a.theta_stop:
                     finish_episode(img, t, seq, theta, omega)
                     # still near upright (e.g. a pd episode): catch it with PD instead of letting it fall
-                    if abs(theta) < arm and abs(omega) < 0.5:
+                    if abs(theta) < 0.2:
                         state, n = "PD_HOLD", 0
                         u = float(np.clip(-(a.kp * theta + a.kd * omega), -a.u_max, a.u_max))
                     else:

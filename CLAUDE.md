@@ -161,6 +161,18 @@ Full phased plan (DINO encoder swap → physical pendulum → D1 hourglass): see
    ground truth 99.3%, unsafe-called-safe 0.02% (`data/runs/filter_wm2.json`, `gt_wm2.json`). Open: the CBF
    filter intervenes on 78% of steps (oracle 31%), V is conservative near the boundary; vision-only ablation
    (no (θ, ω) proprio) not run; γ 0.995 rerun not run.
+   **Planned follow-ups (noted 2026-12-07, not applied yet):**
+   - *Over-intervention (CBF mean |Δa| 8.8, oracle 5.7).* Two causes seen in `diag_wm2.png`: π_safe chatters
+     ±10 every frame near upright (its loss −Q has no smoothness term and Q is nearly flat there), and Q ranks
+     actions only roughly (Spearman +0.35 vs the true best action) though its sign is right 99.3%.
+     (a) add an action-smoothness / magnitude penalty to the actor loss; (b) sweep the filter's ε (0.1) and
+     α (0.9); (c) rerun value with `--gamma 0.995` (paper) and compare with `compare_ground_truth.py`.
+   - *Vision-only ablation:* retrain the WM with `--proprio none` to see if the tokens carry θ, ω or the IMU
+     does the work (matters before the hourglass, where no sensor reads the sand).
+   - *AR-steps ablation:* `--ar-steps 2` (the authors' code) vs 8, everything else equal; wm2 changed 4 things at
+     once, so the 8-step loss's effect is unisolated (2 h WM + ~3 h downstream). Low priority.
+   - *Plots:* a wm2 replacement for the deleted `visualize_value.py`: V, l and π_safe over the (θ, ω) plane vs the
+     ground-truth kernel.
 2. Probabilistic layer: particle/shooting estimate of `P(V(z') ≥ α V(z))`, certified with
    Hoeffding/scenario bounds from [5], and a finite-horizon `(1−δ)^H` claim checked by Monte Carlo
    in the true pendulum (with injected noise).
