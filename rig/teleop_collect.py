@@ -5,10 +5,16 @@ Runs on the GPU machine, with the gamepad plugged into it. Same output format as
 One camera frame = one control step (dt = 1/fps). Every frame: read the stick, send u, record.
 u is the lab's pre-deadband duty in [-1, 1]; the RECORDED action is exactly the u that was sent.
 
+theta comes from the motor ENCODER (the IMU angle drifts and is wrong even at rest on this rig):
+theta = enc_sign * (counts - counts_at_upright) * 2 pi / counts_per_rev, measured 500 counts per
+pendulum turn. Zero it with BACK while holding the rod upright; nothing moves until you do.
+The IMU angle is still logged (angle_log) but not used.
+
 Controls (X mode):
   RB (hold)     dead-man switch: motor only gets commands while held; released -> u = 0
   left stick X  u = stick * --u-max
   Y             toggle PD assist: u = PD + stick * u_max (helps hold the rod near upright)
+  BACK          zero theta: hold the rod UPRIGHT and still, then press
   A             start an episode (recording)
   B             end and SAVE the episode
   X             end and DISCARD the episode
@@ -30,6 +36,8 @@ import time
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")      # no window needed (works over SSH)
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
+from collections import deque
+
 import numpy as np
 import pygame
 
@@ -96,6 +104,8 @@ def main():
     p.add_argument("--theta-max", type=float, default=1.2, help="always coast past this [rad]")
     p.add_argument("--max-sec", type=float, default=15.0)
     p.add_argument("--stale-ms", type=float, default=30.0)
+    p.add_argument("--counts-per-rev", type=float, default=500.0, help="encoder counts per pendulum turn")
+    p.add_argument("--enc-sign", type=float, default=1.0, help="-1 flips the theta direction")
     a = p.parse_args()
 
     if a.test_pad:
@@ -112,6 +122,7 @@ def main():
             super().__init__("teleop_collector")
             self.lock = threading.Lock()
             self.angle, self.recording = None, False
+            self.enc_hist = deque(maxlen=12)      # last ~60 ms of (t, counts) for omega
             self.angle_log, self.enc_log = [], []
             self.create_subscription(PendulumAngle, "/pendulum/angle", self._on_angle, qos_profile_sensor_data)
             self.create_subscription(EncoderState, "/encoder/state", self._on_enc, qos_profile_sensor_data)
@@ -127,12 +138,23 @@ def main():
         def _on_enc(self, m):
             t = time.monotonic()
             with self.lock:
+                self.enc_hist.append((t, float(m.counts)))
                 if self.recording:
                     self.enc_log.append((t, float(m.counts), m.counts_per_sec))
 
         def latest_angle(self):
             with self.lock:
                 return self.angle
+
+        def latest_encoder(self):
+            """(t_recv, counts, counts_per_s) from a least-squares slope over the last ~60 ms."""
+            with self.lock:
+                h = np.array(self.enc_hist)
+            if len(h) < 3:
+                return None
+            tt = h[:, 0] - h[-1, 0]
+            slope = np.polyfit(tt, h[:, 1], 1)[0] if np.ptp(tt) > 0 else 0.0
+            return h[-1, 0], h[-1, 1], slope
 
         def start_logs(self):
             with self.lock:
@@ -166,9 +188,12 @@ def main():
     max_steps = int(round(a.max_sec * a.fps))
     stale = a.stale_ms / 1e3
     assist = a.assist
+    enc_zero = None
+    k_rad = a.enc_sign * 2 * np.pi / a.counts_per_rev
     ep, ep_idx, saved, discarded, last_seq = None, 0, 0, 0, None
     print(f"[teleop] session {out_dir}  {'DRY RUN' if a.dry_run else 'LIVE'}  assist {'ON' if assist else 'OFF'}")
     print("[teleop] hold RB to drive, left stick = u, A start, B save, X discard, Y assist, Start quit")
+    print("[teleop] FIRST: hold the rod upright and still, press BACK to zero theta")
 
     def end_episode(keep, why, img, t, seq, theta, omega):
         nonlocal ep, ep_idx, saved, discarded
@@ -187,7 +212,8 @@ def main():
                 actions=np.array(ep["actions"], np.float32).reshape(-1, 1),
                 stick=np.array(ep["stick"], np.float32), enabled=np.array(ep["enabled"], bool),
                 assist=np.array(ep["assist"], bool), angle_log=angle_log, enc_log=enc_log,
-                policy="teleop", fps=a.fps, u_max=a.u_max, dry_run=a.dry_run)
+                policy="teleop", fps=a.fps, u_max=a.u_max, dry_run=a.dry_run,
+                enc_zero=enc_zero, counts_per_rev=a.counts_per_rev, enc_sign=a.enc_sign, theta_source="encoder")
             saved += 1
             print(f"\n[teleop] episode {ep_idx} saved ({why}): {T} steps, final |theta| {abs(theta):.2f}")
         ep_idx += 1
@@ -208,14 +234,23 @@ def main():
                 assist = not assist
                 print(f"\n[teleop] PD assist {'ON' if assist else 'OFF'}")
 
-            ang = io.latest_angle()
-            if ang is None or time.monotonic() - ang[0] > stale or not connected:
+            enc = io.latest_encoder()
+            if enc is None or time.monotonic() - enc[0] > stale or not connected:
                 io.send(0.0, "coast")
                 if ep is not None:
-                    ep["bad"] = "angle data stale" if connected else "gamepad disconnected"
+                    ep["bad"] = "encoder data stale" if connected else "gamepad disconnected"
                     end_episode(False, "", img, t, seq, np.nan, np.nan)
                 continue
-            _, theta, omega = ang
+            if "BACK" in pressed and ep is None:
+                enc_zero = enc[1]
+                print(f"\n[teleop] theta zeroed (upright = {enc_zero:.0f} counts)")
+            if enc_zero is None:
+                io.send(0.0, "coast")
+                print(f"\r[teleop] not zeroed: hold upright, press BACK   counts {enc[1]:.0f}   ", end="", flush=True)
+                continue
+            theta = (enc[1] - enc_zero) * k_rad
+            theta = (theta + np.pi) % (2 * np.pi) - np.pi          # wrap to [-pi, pi)
+            omega = enc[2] * k_rad
 
             enabled = "RB" in held and abs(theta) <= a.theta_max and not a.dry_run
             u = stick * a.u_max

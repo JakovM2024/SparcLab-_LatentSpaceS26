@@ -1,8 +1,10 @@
 """Turn raw rig episodes (collect_real.py) into the sim dataset format, one <policy>_policy.npz per
 policy, so data_utils.load_split and the training scripts read them like sim data.
 
-Labels: theta/omega are /pendulum/angle (IMU, zeroed upright) interpolated to each frame's capture
-time. safe = |theta| <= --fail-angle. Actions are duty u in [-1, 1] (saved as a_max = 1): the sim's
+Labels: for episodes recorded with the encoder (teleop_collect.py), theta comes from the encoder log
+(zeroed upright, counts_per_rev from the file) interpolated to each frame's capture time, and omega
+is its smoothed derivative. Older episodes fall back to the IMU angle (/pendulum/angle), which is
+unreliable on this rig. safe = |theta| <= --fail-angle. Actions are duty u in [-1, 1] (saved as a_max = 1): the sim's
 A_MAX is 10, so set A_MAX from the dataset's a_max before training on real data.
 
     python3 rig/merge_real.py data/real/raw/* --out-dir data/real/trajectories --action-delay 0
@@ -14,6 +16,22 @@ from collections import defaultdict
 
 import numpy as np
 from PIL import Image
+
+
+def encoder_theta_omega(z, t_frames, rate=200.0, win_s=0.06):
+    """theta, omega at the frame times from the encoder log (t, counts, counts_per_s)."""
+    log = z["enc_log"]
+    k = float(z["enc_sign"]) * 2 * np.pi / float(z["counts_per_rev"])
+    tg = np.arange(log[0, 0], log[-1, 0], 1.0 / rate)                  # uniform grid
+    th = (np.interp(tg, log[:, 0], log[:, 1]) - float(z["enc_zero"])) * k
+    n = max(5, int(round(win_s * rate)) | 1)                            # odd window, ~60 ms
+    # local linear fit = smoothed derivative (Savitzky-Golay, order 1)
+    w = np.arange(n) - n // 2
+    om = np.convolve(th, w[::-1] / (w ** 2).sum() * rate, mode="same")
+    om[: n // 2] = om[n // 2]; om[-(n // 2):] = om[-(n // 2) - 1]
+    theta = np.interp(t_frames, tg, th)
+    theta = (theta + np.pi) % (2 * np.pi) - np.pi
+    return theta, np.interp(t_frames, tg, om)
 
 p = argparse.ArgumentParser()
 p.add_argument("raw_dirs", nargs="+")
@@ -39,12 +57,16 @@ for name, files in by_policy.items():
     for f in files:
         z = np.load(f)
         t = z["frame_t"]
-        log = z["angle_log"]
-        if len(log) < 2 or t[0] < log[0, 0] - 0.05 or t[-1] > log[-1, 0] + 0.05:
-            print(f"  skip {f}: angle log does not cover the frames")
+        use_enc = "theta_source" in z.files and str(z["theta_source"]) == "encoder"
+        log = z["enc_log"] if use_enc else z["angle_log"]
+        if len(log) < 10 or t[0] < log[0, 0] - 0.05 or t[-1] > log[-1, 0] + 0.05:
+            print(f"  skip {f}: {'encoder' if use_enc else 'angle'} log does not cover the frames")
             continue
-        th = np.interp(t, log[:, 0], log[:, 1])
-        om = np.interp(t, log[:, 0], log[:, 2])
+        if use_enc:
+            th, om = encoder_theta_omega(z, t)
+        else:
+            th = np.interp(t, log[:, 0], log[:, 1])
+            om = np.interp(t, log[:, 0], log[:, 2])
         frames = z["obs"]
         obs.extend(np.asarray(Image.fromarray(im).resize((a.obs_size, a.obs_size), Image.BILINEAR)) for im in frames)
         if a.keep_full:
