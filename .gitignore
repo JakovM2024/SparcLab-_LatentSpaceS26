@@ -42,3 +42,6 @@ data/models_*/
 # cached DINO features (regenerate with `make cache`)
 data/dino_tokens/
 data/dino_features/
+
+# raw rig recordings (large; keep on the GPU machine, not in git)
+data/real/raw/
