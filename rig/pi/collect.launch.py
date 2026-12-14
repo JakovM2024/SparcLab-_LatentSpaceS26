@@ -11,6 +11,7 @@ Safety that stays active without controller_node:
 """
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, Shutdown
+from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
@@ -23,9 +24,12 @@ def generate_launch_description():
         DeclareLaunchArgument("max_duty", default_value="1.0"),
         # 0.2 s = 6 camera frames: a crashed collector or a pulled cable stops the motor quickly
         DeclareLaunchArgument("command_timeout_s", default_value="0.2"),
+        # theta now comes from the encoder; the IMU is optional. use_imu:=false lets you unplug it
+        # (with it unplugged, imu_node would crash and its on_exit=Shutdown would stop everything).
+        DeclareLaunchArgument("use_imu", default_value="false"),
 
         Node(package="me130_pendulum", executable="imu_node", name="imu_node",
-             output="screen", on_exit=Shutdown()),
+             output="screen", on_exit=Shutdown(), condition=IfCondition(LaunchConfiguration("use_imu"))),
         Node(package="me130_pendulum", executable="encoder_node", name="encoder_node",
              output="screen", on_exit=Shutdown()),
         Node(package="me130_pendulum", executable="motor_node", name="motor_node",
