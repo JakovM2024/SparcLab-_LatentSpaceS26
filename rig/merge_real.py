@@ -53,6 +53,8 @@ p.add_argument("--action-scale", type=float, default=10.0, help="actions = duty 
 p.add_argument("--enc-sign", type=float, default=-1.0,
                help="encoder direction for ALL encoder episodes (rig constant: -1 = positive u -> theta up). "
                     "Overrides the value saved in each episode, so sessions recorded with the old +1 line up.")
+p.add_argument("--require-check", action="store_true",
+               help="only use sessions with a PASSED end-of-session check (skip ones without check.json)")
 p.add_argument("--ignore-check", action="store_true",
                help="also use sessions whose end-of-session encoder check failed")
 a = p.parse_args()
@@ -66,6 +68,9 @@ for d in a.raw_dirs:
             if not c["ok"] and not a.ignore_check:
                 print(f"skip session {d}: end check failed ({c['error_counts']:+.0f} counts)")
                 continue
+        elif a.require_check:
+            print(f"skip session {d}: no end-of-session check (check.json)")
+            continue
         else:
             print(f"warning: {d} has no end-of-session check (check.json); using it anyway")
     for f in sorted(glob.glob(os.path.join(d, "ep*.npz"))):

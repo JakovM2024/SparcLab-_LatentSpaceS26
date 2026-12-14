@@ -7,6 +7,7 @@
 #   bash run_real_pipeline.sh                    # full run
 #   SMOKE=1 bash run_real_pipeline.sh            # few iterations: checks that everything runs
 #   SESSIONS="data/real/raw/20261214_*" bash run_real_pipeline.sh
+#   ALLOW_UNCHECKED=1 bash run_real_pipeline.sh  # also use sessions without an end-of-session check
 #
 # Detached: setsid nohup bash run_real_pipeline.sh > data/runs/pipeline_real.log 2>&1 < /dev/null &
 set -euo pipefail
@@ -31,7 +32,8 @@ mkdir -p data/models data/runs
 
 stamp "0/4 merge raw sessions: $SESSIONS"
 rm -f $DATA/*_policy.npz $TOKENS/*_policy.npz     # stale outputs from older merges would be picked up too
-$PY rig/merge_real.py $SESSIONS --keep-full --out-dir $DATA
+CHECK_ARG="--require-check"; [[ "${ALLOW_UNCHECKED:-0}" == "1" ]] && CHECK_ARG=""
+$PY rig/merge_real.py $SESSIONS --keep-full --out-dir $DATA $CHECK_ARG
 
 stamp "1/4 cache DINO tokens (256 px frames)"
 $PY cache_features.py --data-dir $DATA --out-dir $TOKENS --obs-key obs_full
