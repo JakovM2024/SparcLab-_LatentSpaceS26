@@ -19,10 +19,12 @@ import numpy as np
 from PIL import Image
 
 
-def encoder_theta_omega(z, t_frames, rate=200.0, win_s=0.06):
-    """theta, omega at the frame times from the encoder log (t, counts, counts_per_s)."""
+def encoder_theta_omega(z, t_frames, rate=200.0, win_s=0.06, enc_sign=None):
+    """theta, omega at the frame times from the encoder log (t, counts, counts_per_s).
+    enc_sign overrides the sign stored in the episode (the sign is a rig constant)."""
     log = z["enc_log"]
-    k = float(z["enc_sign"]) * 2 * np.pi / float(z["counts_per_rev"])
+    sign = float(z["enc_sign"]) if enc_sign is None else float(enc_sign)
+    k = sign * 2 * np.pi / float(z["counts_per_rev"])
     tg = np.arange(log[0, 0], log[-1, 0], 1.0 / rate)                  # uniform grid
     if "zero_mode" in z.files and str(z["zero_mode"]) == "hanging":     # zeroed hanging: theta = pi there
         th = (np.interp(tg, log[:, 0], log[:, 1]) - float(z["enc_hang"])) * k + np.pi
@@ -45,6 +47,9 @@ p.add_argument("--obs-size", type=int, default=84, help="'obs' size for the CNN 
 p.add_argument("--keep-full", action="store_true", help="also store the full-size frames as obs_full")
 p.add_argument("--action-delay", type=int, default=0, help="measured latency in frames")
 p.add_argument("--include-dry-run", action="store_true")
+p.add_argument("--enc-sign", type=float, default=-1.0,
+               help="encoder direction for ALL encoder episodes (rig constant: -1 = positive u -> theta up). "
+                    "Overrides the value saved in each episode, so sessions recorded with the old +1 line up.")
 p.add_argument("--ignore-check", action="store_true",
                help="also use sessions whose end-of-session encoder check failed")
 a = p.parse_args()
@@ -78,7 +83,7 @@ for name, files in by_policy.items():
             print(f"  skip {f}: {'encoder' if use_enc else 'angle'} log does not cover the frames")
             continue
         if use_enc:
-            th, om = encoder_theta_omega(z, t)
+            th, om = encoder_theta_omega(z, t, enc_sign=a.enc_sign)
         else:
             th = np.interp(t, log[:, 0], log[:, 1])
             om = np.interp(t, log[:, 0], log[:, 2])

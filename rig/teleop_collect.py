@@ -111,7 +111,8 @@ def main():
     p.add_argument("--max-sec", type=float, default=15.0)
     p.add_argument("--stale-ms", type=float, default=30.0)
     p.add_argument("--counts-per-rev", type=float, default=500.0, help="encoder counts per pendulum turn")
-    p.add_argument("--enc-sign", type=float, default=1.0, help="-1 flips the theta direction")
+    p.add_argument("--enc-sign", type=float, default=-1.0,
+                   help="rig constant: -1 makes positive u -> theta up (sim convention), checked 2026-12-14")
     p.add_argument("--check-tol", type=float, default=3.0, help="end check: max |error| in counts")
     a = p.parse_args()
 
