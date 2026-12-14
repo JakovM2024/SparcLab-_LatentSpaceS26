@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Train the wm2 pipeline (DINO-WM world model -> margin -> value) on data from the physical rig.
+# Same settings as run_wm2_pipeline.sh. Leaves out the steps that simulate the sim pendulum:
+# check_dino_wm.py (torque test against sim physics), safety_filter.py and diagnose_policy.py
+# (closed loop in the sim env). On the rig, evaluation = ROADMAP Phase 3 deployment ladder.
+#
+#   bash run_real_pipeline.sh                    # full run
+#   SMOKE=1 bash run_real_pipeline.sh            # few iterations: checks that everything runs
+#   SESSIONS="data/real/raw/20261214_*" bash run_real_pipeline.sh
+#
+# Detached: setsid nohup bash run_real_pipeline.sh > data/runs/pipeline_real.log 2>&1 < /dev/null &
+set -euo pipefail
+cd "$(dirname "$0")"
+PY=${PY:-venv/bin/python}
+SESSIONS=${SESSIONS:-data/real/raw/*}
+NAME=${NAME:-real}
+DATA=data/real/trajectories
+TOKENS=data/real/dino_tokens
+WM=data/models/dynamics_${NAME}.pt
+MARGIN=data/models/margin_${NAME}.pt
+HORIZON=${HORIZON:-16}          # 0.53 s at 30 Hz, as wm2
+
+if [[ "${SMOKE:-0}" == "1" ]]; then
+    WM_ITERS=500; MARGIN_EPOCHS=2; VALUE_STEPS=2000; NAME="${NAME}_smoke"
+    WM=data/models/dynamics_${NAME}.pt; MARGIN=data/models/margin_${NAME}.pt
+else
+    WM_ITERS=${WM_ITERS:-50000}; MARGIN_EPOCHS=${MARGIN_EPOCHS:-50}; VALUE_STEPS=${VALUE_STEPS:-120000}
+fi
+stamp() { echo; echo "=== $(date '+%a %H:%M:%S')  $*"; }
+mkdir -p data/models data/runs
+
+stamp "0/4 merge raw sessions: $SESSIONS"
+rm -f $DATA/*_policy.npz $TOKENS/*_policy.npz     # stale outputs from older merges would be picked up too
+$PY rig/merge_real.py $SESSIONS --keep-full --out-dir $DATA
+
+stamp "1/4 cache DINO tokens (256 px frames)"
+$PY cache_features.py --data-dir $DATA --out-dir $TOKENS --obs-key obs_full
+
+stamp "2/4 world model ($WM_ITERS iterations)"
+$PY train_dynamics.py --tokens-dir $TOKENS --wm-iters $WM_ITERS --out $WM --run-name $NAME
+
+stamp "3/4 margin"
+$PY train_margin.py --tokens-dir $TOKENS --wm-path $WM --lr 1e-4 --hidden-size 512 --bound 1 \
+    --hinge-delta 0 --lambda-hinge 1 --lambda-rank 0.1 --lambda-gp 10 --beta 0.1 \
+    --epochs $MARGIN_EPOCHS --out $MARGIN --run-name $NAME
+
+stamp "4/4 value"
+$PY train_value.py --tokens-dir $TOKENS --data-dir $DATA --wm-path $WM \
+    --margin $MARGIN --margin-hidden 512 --margin-bound 1 \
+    --horizon $HORIZON --buffer-size 100000 --target-noise 0 --policy-delay 1 --explore-std 0.1 \
+    --steps $VALUE_STEPS --out-prefix data/models/value_${NAME} --run-name $NAME
+
+stamp "done: $WM, $MARGIN, data/models/value_${NAME}_*; metrics in data/runs/*_${NAME}.json"

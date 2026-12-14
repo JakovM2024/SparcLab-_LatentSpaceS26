@@ -18,6 +18,8 @@ OUT_DIR = "data/trajectories"
 # "passive" (added 2026-12-02): the PD policies always push back toward upright, so without it the data has
 # almost no free falls and the world model learned to right itself (check_dynamics.py, zero-torque test).
 POLICY_TYPES = ["pd", "noisy_pd", "random", "pd_then_random", "passive"]
+# datasets from the physical rig (rig/merge_real.py); loaded like the sim ones, never generated here
+REAL_POLICY_TYPES = ["teleop"]
 
 assert THETA_STOP < MAX_RENDER_ANGLE
 
@@ -111,7 +113,7 @@ def get_data(policy_type, rng, n_episodes=N_EPISODES, horizon=None, out_dir=OUT_
 def available_policies(data_dir=OUT_DIR):
     """Policy types that have a dataset in data_dir. Lets older data folders (collected before a policy
     type was added) still load; training uses whatever is there."""
-    found = [p for p in POLICY_TYPES if os.path.exists(os.path.join(data_dir, f"{p}_policy.npz"))]
+    found = [p for p in POLICY_TYPES + REAL_POLICY_TYPES if os.path.exists(os.path.join(data_dir, f"{p}_policy.npz"))]
     if not found:
         raise FileNotFoundError(f"no *_policy.npz datasets in {data_dir}")
     return found
