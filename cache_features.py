@@ -43,8 +43,8 @@ def main():
     for name in policies:
         src = os.path.join(args.data_dir, f"{name}_policy.npz")
         data = np.load(src)
-        key = args.obs_key if args.obs_key in data.files else "obs"
-        obs = data[key]
+        obs_key = args.obs_key if args.obs_key in data.files else "obs"
+        obs = data[obs_key]
         n_frames = len(obs)
 
         tokens = torch.empty(n_frames, 256, DINO_EMBED_DIM, dtype=torch.float16)
@@ -68,7 +68,7 @@ def main():
         dst = os.path.join(args.out_dir, f"{name}_policy.npz")
         np.savez(dst, **out)
         sz_mb = os.path.getsize(dst) / 1e6
-        print(f"  {name:20s}  {n_frames:6d} frames ({key}, {obs.shape[1]} px)  → {dst}  ({sz_mb:.0f} MB)")
+        print(f"  {name:20s}  {n_frames:6d} frames ({obs_key}, {obs.shape[1]} px)  → {dst}  ({sz_mb:.0f} MB)")
 
     print("Done.")
 
