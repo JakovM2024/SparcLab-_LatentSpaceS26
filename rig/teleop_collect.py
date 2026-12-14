@@ -16,7 +16,7 @@ End-of-session check: on quit you are asked to let it hang still and press BACK 
 
 Controls (X mode):
   RB (hold)     dead-man switch: motor only gets commands while held; released -> u = 0
-  left stick X  u = stick * --u-max
+  left stick X  u = sign(stick) * |stick|^expo * --u-max   (expo > 1: finer control near center)
   Y             toggle PD assist: u = PD + stick * u_max (helps hold the rod near upright)
   BACK          zero theta: let the rod HANG STILL, then press (also used for the end-of-session check)
   A             start an episode (recording)
@@ -101,6 +101,8 @@ def main():
     p.add_argument("--exposure-us", type=int, default=3000)
     p.add_argument("--iso", type=int, default=800)
     p.add_argument("--u-max", type=float, default=1.0)
+    p.add_argument("--expo", type=float, default=2.0,
+                   help="stick curve: u = sign(s)|s|^expo * u_max (1 = linear, 2 = half stick -> 25%%, 3 = 12.5%%)")
     p.add_argument("--kp", type=float, default=5.1, help="PD assist: u = -(kp theta + kd omega)")
     p.add_argument("--kd", type=float, default=0.536)
     p.add_argument("--assist", action="store_true", help="start with PD assist on (Y toggles)")
@@ -289,7 +291,7 @@ def main():
             omega = enc[2] * k_rad
 
             enabled = "RB" in held and abs(theta) <= a.theta_max and not a.dry_run
-            u = stick * a.u_max
+            u = np.sign(stick) * abs(stick) ** a.expo * a.u_max
             if assist:
                 u += -(a.kp * theta + a.kd * omega)
             u = float(np.clip(u, -a.u_max, a.u_max)) if enabled else 0.0
