@@ -5,16 +5,20 @@ Runs on the GPU machine, with the gamepad plugged into it. Same output format as
 One camera frame = one control step (dt = 1/fps). Every frame: read the stick, send u, record.
 u is the lab's pre-deadband duty in [-1, 1]; the RECORDED action is exactly the u that was sent.
 
-theta comes from the motor ENCODER (the IMU angle drifts and is wrong even at rest on this rig):
-theta = enc_sign * (counts - counts_at_upright) * 2 pi / counts_per_rev, measured 500 counts per
-pendulum turn. Zero it with BACK while holding the rod upright; nothing moves until you do.
-The IMU angle is still logged (angle_log) but not used.
+theta comes from the motor ENCODER (the IMU angle drifts and is wrong even at rest on this rig).
+Zero reference = the rod HANGING STILL (gravity makes it repeatable to ~1 count; holding it upright
+by hand is off by a degree or two each session):
+    theta = wrap(enc_sign * (counts - counts_hanging) * 2 pi / counts_per_rev + pi)   -> 0 at upright
+measured 500 counts per pendulum turn. Press BACK with the rod hanging still; nothing moves until you do.
+End-of-session check: on quit you are asked to let it hang still and press BACK again. The error
+(counts off from the start) is saved in <session>/check.json; merge_real.py skips sessions that fail
+(more than --check-tol counts, i.e. the encoder slipped). The IMU angle is still logged, not used.
 
 Controls (X mode):
   RB (hold)     dead-man switch: motor only gets commands while held; released -> u = 0
   left stick X  u = stick * --u-max
   Y             toggle PD assist: u = PD + stick * u_max (helps hold the rod near upright)
-  BACK          zero theta: hold the rod UPRIGHT and still, then press
+  BACK          zero theta: let the rod HANG STILL, then press (also used for the end-of-session check)
   A             start an episode (recording)
   B             end and SAVE the episode
   X             end and DISCARD the episode
@@ -106,6 +110,7 @@ def main():
     p.add_argument("--stale-ms", type=float, default=30.0)
     p.add_argument("--counts-per-rev", type=float, default=500.0, help="encoder counts per pendulum turn")
     p.add_argument("--enc-sign", type=float, default=1.0, help="-1 flips the theta direction")
+    p.add_argument("--check-tol", type=float, default=3.0, help="end check: max |error| in counts")
     a = p.parse_args()
 
     if a.test_pad:
@@ -188,12 +193,33 @@ def main():
     max_steps = int(round(a.max_sec * a.fps))
     stale = a.stale_ms / 1e3
     assist = a.assist
-    enc_zero = None
+    enc_hang = None            # encoder counts with the rod hanging still (theta = pi)
     k_rad = a.enc_sign * 2 * np.pi / a.counts_per_rev
     ep, ep_idx, saved, discarded, last_seq = None, 0, 0, 0, None
     print(f"[teleop] session {out_dir}  {'DRY RUN' if a.dry_run else 'LIVE'}  assist {'ON' if assist else 'OFF'}")
     print("[teleop] hold RB to drive, left stick = u, A start, B save, X discard, Y assist, Start quit")
-    print("[teleop] FIRST: hold the rod upright and still, press BACK to zero theta")
+    print("[teleop] FIRST: let the rod HANG STILL, press BACK to zero theta")
+
+    def end_check():
+        """Rod hanging still again: how far is the encoder from the start-of-session zero?"""
+        print("\n[teleop] END CHECK: motor off. Let the rod HANG STILL and press BACK "
+              "(Ctrl+C to skip)")
+        while True:
+            io.send(0.0, "coast")
+            _, _, pressed, _ = pad.read()
+            enc = io.latest_encoder()
+            if enc is not None:
+                err = (enc[1] - enc_hang + a.counts_per_rev / 2) % a.counts_per_rev - a.counts_per_rev / 2
+                print(f"\r[teleop] counts {enc[1]:.0f}  off from start {err:+.0f}   ", end="", flush=True)
+                if "BACK" in pressed and abs(enc[2]) <= 2.0:
+                    ok = bool(abs(err) <= a.check_tol)
+                    with open(os.path.join(out_dir, "check.json"), "w") as f:
+                        json.dump({"error_counts": float(err), "error_rad": float(err * abs(k_rad)),
+                                   "tol_counts": a.check_tol, "ok": ok, "episodes_saved": saved}, f, indent=2)
+                    print(f"\n[teleop] end check: {err:+.0f} counts ({np.degrees(err * abs(k_rad)):+.1f} deg) -> "
+                          f"{'OK' if ok else 'FAILED: encoder slipped, merge_real will skip this session'}")
+                    return
+            time.sleep(0.03)
 
     def end_episode(keep, why, img, t, seq, theta, omega):
         nonlocal ep, ep_idx, saved, discarded
@@ -213,7 +239,8 @@ def main():
                 stick=np.array(ep["stick"], np.float32), enabled=np.array(ep["enabled"], bool),
                 assist=np.array(ep["assist"], bool), angle_log=angle_log, enc_log=enc_log,
                 policy="teleop", fps=a.fps, u_max=a.u_max, dry_run=a.dry_run,
-                enc_zero=enc_zero, counts_per_rev=a.counts_per_rev, enc_sign=a.enc_sign, theta_source="encoder")
+                enc_hang=enc_hang, counts_per_rev=a.counts_per_rev, enc_sign=a.enc_sign,
+                theta_source="encoder", zero_mode="hanging")
             saved += 1
             print(f"\n[teleop] episode {ep_idx} saved ({why}): {T} steps, final |theta| {abs(theta):.2f}")
         ep_idx += 1
@@ -242,13 +269,22 @@ def main():
                     end_episode(False, "", img, t, seq, np.nan, np.nan)
                 continue
             if "BACK" in pressed and ep is None:
-                enc_zero = enc[1]
-                print(f"\n[teleop] theta zeroed (upright = {enc_zero:.0f} counts)")
-            if enc_zero is None:
+                if abs(enc[2]) > 2.0:
+                    print(f"\n[teleop] rod is still moving ({enc[2]:.0f} counts/s): let it settle, press BACK again")
+                else:
+                    if enc_hang is not None:
+                        print(f"\n[teleop] re-zeroed: hanging moved by {enc[1] - enc_hang:+.0f} counts")
+                    enc_hang = enc[1]
+                    with open(os.path.join(out_dir, "zero.json"), "w") as f:
+                        json.dump({"enc_hang": enc_hang, "counts_per_rev": a.counts_per_rev,
+                                   "enc_sign": a.enc_sign, "time": time.time()}, f, indent=2)
+                    print(f"\n[teleop] theta zeroed (hanging = {enc_hang:.0f} counts)")
+            if enc_hang is None:
                 io.send(0.0, "coast")
-                print(f"\r[teleop] not zeroed: hold upright, press BACK   counts {enc[1]:.0f}   ", end="", flush=True)
+                print(f"\r[teleop] not zeroed: let the rod hang still, press BACK   counts {enc[1]:.0f}   ",
+                      end="", flush=True)
                 continue
-            theta = (enc[1] - enc_zero) * k_rad
+            theta = (enc[1] - enc_hang) * k_rad + np.pi
             theta = (theta + np.pi) % (2 * np.pi) - np.pi          # wrap to [-pi, pi)
             omega = enc[2] * k_rad
 
@@ -291,6 +327,11 @@ def main():
         for _ in range(5):
             io.send(0.0, "coast")
             time.sleep(0.01)
+        if enc_hang is not None:
+            try:
+                end_check()
+            except KeyboardInterrupt:
+                print("\n[teleop] end check skipped -> session marked unchecked")
         cam.close()
         io.destroy_node()
         rclpy.shutdown()

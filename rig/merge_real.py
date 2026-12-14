@@ -11,6 +11,7 @@ A_MAX is 10, so set A_MAX from the dataset's a_max before training on real data.
 """
 import argparse
 import glob
+import json
 import os
 from collections import defaultdict
 
@@ -23,7 +24,10 @@ def encoder_theta_omega(z, t_frames, rate=200.0, win_s=0.06):
     log = z["enc_log"]
     k = float(z["enc_sign"]) * 2 * np.pi / float(z["counts_per_rev"])
     tg = np.arange(log[0, 0], log[-1, 0], 1.0 / rate)                  # uniform grid
-    th = (np.interp(tg, log[:, 0], log[:, 1]) - float(z["enc_zero"])) * k
+    if "zero_mode" in z.files and str(z["zero_mode"]) == "hanging":     # zeroed hanging: theta = pi there
+        th = (np.interp(tg, log[:, 0], log[:, 1]) - float(z["enc_hang"])) * k + np.pi
+    else:                                                               # older: zeroed upright
+        th = (np.interp(tg, log[:, 0], log[:, 1]) - float(z["enc_zero"])) * k
     n = max(5, int(round(win_s * rate)) | 1)                            # odd window, ~60 ms
     # local linear fit = smoothed derivative (Savitzky-Golay, order 1)
     w = np.arange(n) - n // 2
@@ -41,10 +45,21 @@ p.add_argument("--obs-size", type=int, default=84, help="'obs' size for the CNN 
 p.add_argument("--keep-full", action="store_true", help="also store the full-size frames as obs_full")
 p.add_argument("--action-delay", type=int, default=0, help="measured latency in frames")
 p.add_argument("--include-dry-run", action="store_true")
+p.add_argument("--ignore-check", action="store_true",
+               help="also use sessions whose end-of-session encoder check failed")
 a = p.parse_args()
 
 by_policy = defaultdict(list)
 for d in a.raw_dirs:
+    check = os.path.join(d, "check.json")
+    if glob.glob(os.path.join(d, "ep*_teleop.npz")):
+        if os.path.exists(check):
+            c = json.load(open(check))
+            if not c["ok"] and not a.ignore_check:
+                print(f"skip session {d}: end check failed ({c['error_counts']:+.0f} counts)")
+                continue
+        else:
+            print(f"warning: {d} has no end-of-session check (check.json); using it anyway")
     for f in sorted(glob.glob(os.path.join(d, "ep*.npz"))):
         z = np.load(f)
         if bool(z["dry_run"]) and not a.include_dry_run:
