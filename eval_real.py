@@ -69,13 +69,17 @@ def load_episodes(tokens_dir):
     for name in available_policies(data_dir):
         d = np.load(os.path.join(tokens_dir, f"{name}_policy.npz"))
         dt = float(d["dt"]) if "dt" in d else dt
+        # read every array ONCE: each d[key] access on an .npz decompresses the whole array again
+        tokens = d["tokens"]                                   # (N, 256, 384) float16, kept as one array
+        theta, omega = d["theta"].astype(np.float32), d["omega"].astype(np.float32)
+        safe = d["safe"].astype(bool)
         fs, as_ = d["episode_starts"], d["action_starts"]
         acts = d["actions"].reshape(len(d["actions"]), -1)[:, 0].astype(np.float32)
         for i in range(len(fs) - 1):
             f0, f1 = int(fs[i]), int(fs[i + 1])
-            eps.append({"tokens": d["tokens"][f0:f1], "actions": acts[int(as_[i]):int(as_[i + 1])],
-                        "theta": d["theta"][f0:f1].astype(np.float32), "omega": d["omega"][f0:f1].astype(np.float32),
-                        "safe": d["safe"][f0:f1].astype(bool), "policy": name})
+            eps.append({"tokens": tokens[f0:f1], "actions": acts[int(as_[i]):int(as_[i + 1])],
+                        "theta": theta[f0:f1], "omega": omega[f0:f1], "safe": safe[f0:f1], "policy": name})
+        del d
     return eps, dt
 
 
