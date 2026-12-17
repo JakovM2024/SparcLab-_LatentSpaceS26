@@ -52,6 +52,7 @@ def parse_args():
     p.add_argument("--horizons-sec", type=float, nargs="+", default=[0.25, 0.5, 1.0])
     p.add_argument("--safe-sec", type=float, default=1.0, help="'stayed safe' lookahead for the V check")
     p.add_argument("--max-starts", type=int, default=2000, help="world-model rollout start windows")
+    p.add_argument("--moving", type=float, default=0.05, help="'moving' window: |theta change| > this [rad]")
     p.add_argument("--batch", type=int, default=64)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--run-name", default=None, help="write data/runs/eval_<run-name>.json")
@@ -137,19 +138,29 @@ def eval_world_model(model, eps, dt, a, rng):
                 th_err[h] += np.abs(pst[:, h - 1, 0].cpu().numpy() - th_true).tolist()
     out = {"n_starts": len(starts)}
     print(f"\n1. World model, open loop with the recorded actions ({len(starts)} start windows)")
-    print(f"   {'horizon':>8} {'model':>9} {'no change':>10} {'const vel':>10}   |theta error| median [rad]"
-          f"     token MSE / copy-last")
+    print("   |theta error| [rad]: mean (90th percentile). 'moving' = windows where theta really changed by")
+    print(f"   > {a.moving:g} rad over the horizon (still windows make every predictor look perfect).")
+    print(f"   {'horizon':>8} {'':6} {'model':>15} {'no change':>15} {'const vel':>15} {'n':>6}   token MSE / copy-last")
     for h, hs in zip(H, a.horizons_sec):
-        row = {"steps": h,
-               "theta_err_model": float(np.median(th_err[h])) if th_err[h] else None,
-               "theta_err_no_change": float(np.median(nc_err[h])),
-               "theta_err_const_vel": float(np.median(cv_err[h])),
-               "token_mse_ratio": float(np.mean(tok_err[h]) / max(np.mean(copy_err[h]), 1e-12))}
+        nc, cv = np.array(nc_err[h]), np.array(cv_err[h])
+        md = np.array(th_err[h]) if th_err[h] else None
+        moving = nc > a.moving
+        row = {"steps": h, "token_mse_ratio": float(np.mean(tok_err[h]) / max(np.mean(copy_err[h]), 1e-12)),
+               "frac_moving": float(moving.mean())}
+        for tag, sel in (("all", np.ones_like(moving)), ("moving", moving)):
+            if not sel.any():
+                continue
+            f = lambda x: {"mean": float(x[sel].mean()), "p90": float(np.percentile(x[sel], 90))}
+            row[tag] = {"model": f(md) if md is not None else None, "no_change": f(nc), "const_vel": f(cv),
+                        "n": int(sel.sum())}
+            r = row[tag]
+            ms = f"{r['model']['mean']:.3f} ({r['model']['p90']:.3f})" if r["model"] else "n/a"
+            print(f"   {hs:7.2f}s {tag:>6} {ms:>15} "
+                  f"{r['no_change']['mean']:.3f} ({r['no_change']['p90']:.3f}) "
+                  f"{r['const_vel']['mean']:.3f} ({r['const_vel']['p90']:.3f}) {r['n']:6d}"
+                  + (f"   {row['token_mse_ratio']:.2f}" if tag == "all" else ""))
         out[f"{hs:.2f}s"] = row
-        m = f"{row['theta_err_model']:.3f}" if row["theta_err_model"] is not None else "   n/a"
-        print(f"   {hs:7.2f}s {m:>9} {row['theta_err_no_change']:10.3f} {row['theta_err_const_vel']:10.3f}"
-              f"   {'':28} {row['token_mse_ratio']:.2f}")
-    print("   model should beat both baselines; token ratio < 1 = better than repeating the last frame")
+    print("   model should beat both baselines, above all on 'moving'; token ratio < 1 = better than repeating the last frame")
     return out
 
 
